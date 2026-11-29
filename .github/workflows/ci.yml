@@ -350,20 +350,20 @@ jobs:
     name: deps-audit
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The VPS runner executes jobs in the act Ubuntu image, where ~/.cache can
-    # be writable by another user; platformdirs/pip-audit then raises
-    # PermissionError. Keep caches in RUNNER_TEMP.
-    env:
-      XDG_CACHE_HOME: ${{ runner.temp }}/xdg-cache
     steps:
       - uses: actions/checkout@v5
       # EG-11: dependency scanning. pip-audit and npm audit block; govulncheck reports
       # (the Go module pins go 1.22, whose stdlib advisories are tracked in EG-11).
+      # The VPS act image can leave ~/.cache writable by another user;
+      # platformdirs/pip-audit then raises PermissionError. Use $RUNNER_TEMP
+      # (not ${{ runner.temp }} at job env — Forgejo schema rejects `runner`).
       - name: pip-audit (api)
         run: |
           set -euo pipefail
           export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"
+          export XDG_CACHE_HOME="$RUNNER_TEMP/xdg-cache"
           mkdir -p "$XDG_CACHE_HOME"
+          echo "XDG_CACHE_HOME=$XDG_CACHE_HOME" >> "$GITHUB_ENV"
           command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
           uv venv --seed --python 3.12 "$RUNNER_TEMP/audit"
           "$RUNNER_TEMP/audit/bin/pip" install -q pip-audit
