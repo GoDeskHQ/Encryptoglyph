@@ -22,7 +22,7 @@ env:
 jobs:
   version:
     name: tag matches VERSION
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       publish: ${{ steps.gate.outputs.publish }}
@@ -48,7 +48,7 @@ jobs:
     name: image (build, push, sign)
     needs: version
     if: needs.version.outputs.publish == 'true'
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
@@ -99,7 +99,7 @@ jobs:
     name: SDK packages (npm, PyPI)
     needs: version
     if: needs.version.outputs.publish == 'true'
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
