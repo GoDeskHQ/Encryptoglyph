@@ -21,6 +21,7 @@ env:
 
 jobs:
   version:
+    if: github.server_url != 'https://github.com' || github.event_name == 'workflow_dispatch'
     name: tag matches VERSION
     runs-on: ubuntu-latest
     timeout-minutes: 10

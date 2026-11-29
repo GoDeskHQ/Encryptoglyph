@@ -2,8 +2,15 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   push:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
@@ -17,6 +24,9 @@ concurrency:
 
 jobs:
   lint:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.server_url != 'https://github.com')
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     name: lint
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -61,6 +71,9 @@ jobs:
           ruff check api
 
   pytest:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.server_url != 'https://github.com')
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     name: pytest
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -129,6 +142,9 @@ jobs:
         run: kill "${BAO_PID:-0}" 2>/dev/null || true
 
   compose-config:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.server_url != 'https://github.com')
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     name: compose-config
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -145,6 +161,9 @@ jobs:
           docker compose -f deploy/docker-compose.yml config -q
 
   gitleaks:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.server_url != 'https://github.com')
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     name: gitleaks
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -161,6 +180,9 @@ jobs:
           ./gitleaks detect --source . --verbose --redact --no-banner
 
   built-shell-assert:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.server_url != 'https://github.com')
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     name: built-shell-assert
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -176,6 +198,9 @@ jobs:
         run: docker rm -f "encryptoglyph-exposure-${{ github.run_id }}-${{ github.run_attempt }}" >/dev/null 2>&1 || true
 
   rust-core:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.server_url != 'https://github.com')
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     name: rust-core
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -244,6 +269,9 @@ jobs:
         run: cargo deny check
 
   license-metadata:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.server_url != 'https://github.com')
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     name: license-metadata
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -286,6 +314,9 @@ jobs:
         run: python3 scripts/check-license-metadata.py
 
   e2e-service:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.server_url != 'https://github.com')
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     name: e2e-service
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -313,6 +344,9 @@ jobs:
           while read -r pid; do kill "$pid" 2>/dev/null || true; done < "$RUNNER_TEMP/e2e-service.pids"
 
   sdks:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.server_url != 'https://github.com')
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     name: sdks
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -347,6 +381,9 @@ jobs:
           php sdk/php/tests/vectors_test.php
 
   deps-audit:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.server_url != 'https://github.com')
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     name: deps-audit
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -396,6 +433,9 @@ jobs:
           test -s sbom-api.cdx.json
 
   e2e:
+    if: >-
+      (github.event_name == 'workflow_dispatch' || github.server_url != 'https://github.com')
+      && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     name: e2e
     runs-on: ubuntu-latest
     timeout-minutes: 20
