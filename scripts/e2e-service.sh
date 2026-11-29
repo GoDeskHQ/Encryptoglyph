@@ -111,6 +111,8 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$EG_URL/v2/unwrap" -H "Au
 echo "while sealed (cache off): HTTP $code"; [ "$code" = 503 ]
 for i in 2 4 5; do SHARE_FILE="$W/init/share-$i" sh "$ROOT/scripts/openbao-unseal.sh" >/dev/null || true; done
 bao status >/dev/null && echo "unsealed with shares 2,4,5"
+# sys/health is 200 only once the raft node is unsealed AND active.
+for _ in $(seq 1 60); do curl -fs "$BAO_ADDR/v1/sys/health" >/dev/null && break; sleep 0.5; done
 python - <<'PY'
 import json, os
 from eg_crypto.service import ServiceClient

@@ -70,6 +70,15 @@ else
 fi
 export BAO_TOKEN
 
+# Right after unseal a raft node is not active yet, and sys/* calls return 500
+# "internal error" for a moment (seen on the GitGoat host runner, EG-06). Wait
+# until the API answers authenticated calls, up to 30 s.
+n=0
+until $BAO secrets list >/dev/null 2>&1; do
+  n=$((n + 1)); [ $n -ge 60 ] && { log "OpenBao not active after 30 s"; exit 4; }
+  sleep 0.5
+done
+
 # OpenBao 2.x only allows declarative audit devices (deploy/openbao/config.hcl).
 if $BAO audit list 2>/dev/null | grep -q '^file'; then log "audit device present"; else
   log "WARNING: no file audit device; add the audit block from deploy/openbao/config.hcl"; fi
