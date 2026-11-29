@@ -63,6 +63,7 @@ type DataKey struct {
 type cached struct {
 	dek   []byte
 	until time.Time
+	uses  int
 }
 
 // Client talks to one Encryptoglyph service with one app's service token.
@@ -71,6 +72,7 @@ type Client struct {
 	token string
 	http  *http.Client
 	ttl   time.Duration
+	max   int
 	mu    sync.Mutex
 	cache map[string]cached
 }
@@ -101,12 +103,16 @@ func WithHTTPClient(h *http.Client) Option { return func(c *Client) error { c.ht
 // WithDEKCacheTTL sets the in-memory DEK cache lifetime (0 disables it).
 func WithDEKCacheTTL(d time.Duration) Option { return func(c *Client) error { c.ttl = d; return nil } }
 
+// WithDEKCacheMaxUses drops a cached DEK after n cache hits (0 = no limit). Default 100000 (EG-13).
+func WithDEKCacheMaxUses(n int) Option { return func(c *Client) error { c.max = n; return nil } }
+
 // New builds a client.
 func New(baseURL string, opts ...Option) (*Client, error) {
 	c := &Client{
 		base:  strings.TrimRight(baseURL, "/"),
 		http:  &http.Client{Timeout: 5 * time.Second},
 		ttl:   5 * time.Minute,
+		max:   100000,
 		cache: map[string]cached{},
 	}
 	for _, o := range opts {
@@ -219,10 +225,14 @@ func (c *Client) DecryptDataKey(ctx context.Context, keyID, wrapped string, rc C
 	k := cacheKey(keyID, wrapped, rc)
 	c.mu.Lock()
 	hit, ok := c.cache[k]
-	c.mu.Unlock()
-	if ok && time.Now().Before(hit.until) {
+	if ok && time.Now().Before(hit.until) && (c.max <= 0 || hit.uses < c.max) {
+		hit.uses++
+		c.cache[k] = hit
+		c.mu.Unlock()
 		return append([]byte(nil), hit.dek...), nil
 	}
+	delete(c.cache, k)
+	c.mu.Unlock()
 	var out dkResp
 	err := c.call(ctx, http.MethodPost, "/v2/datakey/decrypt",
 		map[string]any{"key_id": keyID, "wrapped_dek": wrapped, "context": rc}, &out)

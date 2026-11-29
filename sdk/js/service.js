@@ -31,7 +31,7 @@ export class ServiceClient {
   #token;
   #cache = new Map();
 
-  constructor(baseUrl, { token = "", tokenFile = "", timeoutMs = 5000, dekCacheTtlMs = 300000 } = {}) {
+  constructor(baseUrl, { token = "", tokenFile = "", timeoutMs = 5000, dekCacheTtlMs = 300000, dekCacheMaxUses = 100000 } = {}) {
     if (tokenFile) token = readFileSync(tokenFile, "utf8").trim();
     if (!token.startsWith("egs_")) throw new Error("service token must start with egs_");
     if (!baseUrl) throw new Error("baseUrl required");
@@ -39,6 +39,8 @@ export class ServiceClient {
     this.#token = token;
     this.timeoutMs = timeoutMs;
     this.ttl = dekCacheTtlMs;
+    // EG-13: a cached DEK is also dropped after this many hits (AWS ESDK-style max uses).
+    this.maxUses = dekCacheMaxUses;
   }
 
   async #call(method, path, body) {
@@ -76,7 +78,7 @@ export class ServiceClient {
   }
 
   #remember(k, dek) {
-    if (this.ttl > 0) this.#cache.set(k, { dek, until: Date.now() + this.ttl });
+    if (this.ttl > 0) this.#cache.set(k, { dek, until: Date.now() + this.ttl, uses: 0 });
   }
 
   async datakey(keyId, context) {
@@ -91,7 +93,11 @@ export class ServiceClient {
     const c = ctx(context);
     const k = JSON.stringify([keyId, wrappedDek, c]);
     const hit = this.#cache.get(k);
-    if (hit && hit.until > Date.now()) return hit.dek;
+    if (hit && hit.until > Date.now() && (this.maxUses <= 0 || hit.uses < this.maxUses)) {
+      hit.uses += 1;
+      return hit.dek;
+    }
+    this.#cache.delete(k);
     const out = await this.#call("POST", "/v2/datakey/decrypt", { key_id: keyId, wrapped_dek: wrappedDek, context: c });
     const dek = Buffer.from(out.dek_b64, "base64");
     this.#remember(k, dek);

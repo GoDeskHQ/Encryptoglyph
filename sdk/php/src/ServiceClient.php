@@ -23,7 +23,7 @@ final class ServiceClient
 {
     private string $token;
     private string $base;
-    /** @var array<string,array{0:string,1:float}> */
+    /** @var array<string,array{0:string,1:float,2:int}> */
     private array $cache = [];
 
     public function __construct(
@@ -32,6 +32,7 @@ final class ServiceClient
         string $tokenFile = '',
         private float $timeout = 5.0,
         private float $dekCacheTtl = 300.0,
+        private int $dekCacheMaxUses = 100000,
     ) {
         if ($tokenFile !== '') {
             $token = trim((string) file_get_contents($tokenFile));
@@ -116,9 +117,12 @@ final class ServiceClient
     public function decryptDatakey(string $keyId, string $wrappedDek, array $context = []): string
     {
         $k = "$keyId|$wrappedDek";
-        if (isset($this->cache[$k]) && $this->cache[$k][1] > microtime(true)) {
+        if (isset($this->cache[$k]) && $this->cache[$k][1] > microtime(true)
+            && ($this->dekCacheMaxUses <= 0 || $this->cache[$k][2] < $this->dekCacheMaxUses)) {
+            $this->cache[$k][2]++;
             return $this->cache[$k][0];
         }
+        unset($this->cache[$k]);
         $r = $this->call('POST', '/v2/datakey/decrypt',
             ['key_id' => $keyId, 'wrapped_dek' => $wrappedDek, 'context' => self::ctx($context)]);
         $dek = base64_decode($r['dek_b64'], true);
@@ -149,7 +153,7 @@ final class ServiceClient
     private function remember(string $k, string $dek): void
     {
         if ($this->dekCacheTtl > 0) {
-            $this->cache[$k] = [$dek, microtime(true) + $this->dekCacheTtl];
+            $this->cache[$k] = [$dek, microtime(true) + $this->dekCacheTtl, 0];
         }
     }
 }

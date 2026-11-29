@@ -38,7 +38,7 @@ class DataKey:
 
 class ServiceClient:
     def __init__(self, base_url: str, token: str = "", *, token_file: str = "",
-                 timeout: float = 5.0, dek_cache_ttl: float = 300.0):
+                 timeout: float = 5.0, dek_cache_ttl: float = 300.0, dek_cache_max_uses: int = 100_000):
         if token_file:
             token = Path(token_file).read_text().strip()
         if not token.startswith("egs_"):
@@ -47,7 +47,10 @@ class ServiceClient:
         self._token = token
         self.timeout = timeout
         self.ttl = dek_cache_ttl
-        self._cache: dict[tuple, tuple[bytes, float]] = {}
+        # EG-13: like the AWS Encryption SDK caching CMM, a cached DEK is also dropped after
+        # this many cache hits, so one unwrap cannot serve unbounded traffic.
+        self.max_uses = dek_cache_max_uses
+        self._cache: dict[tuple, list] = {}
         self._lock = threading.Lock()
 
     def _call(self, method: str, path: str, body: dict | None = None) -> dict:
@@ -112,8 +115,10 @@ class ServiceClient:
         cache_key = (key_id, wrapped_dek, table, record_id, field, schema_version)
         with self._lock:
             hit = self._cache.get(cache_key)
-            if hit and hit[1] > time.time():
+            if hit and hit[1] > time.time() and (self.max_uses <= 0 or hit[2] < self.max_uses):
+                hit[2] += 1
                 return hit[0]
+            self._cache.pop(cache_key, None)
         out = self._call("POST", "/v2/datakey/decrypt", {
             "key_id": key_id, "wrapped_dek": wrapped_dek,
             "context": self._ctx(table, record_id, field, schema_version)})
@@ -124,7 +129,7 @@ class ServiceClient:
     def _remember(self, cache_key: tuple, dek: bytes) -> None:
         if self.ttl > 0:
             with self._lock:
-                self._cache[cache_key] = (dek, time.time() + self.ttl)
+                self._cache[cache_key] = [dek, time.time() + self.ttl, 0]
 
     def wrap(self, key_id: str, plaintext: bytes, table: str = "default", record_id: str = "-",
              field: str = "", schema_version: int = 1) -> str:
