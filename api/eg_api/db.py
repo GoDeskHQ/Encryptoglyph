@@ -59,6 +59,15 @@ SCHEMA = [
         prev TEXT NOT NULL,
         mac TEXT NOT NULL
     )""",
+    """CREATE TABLE IF NOT EXISTS eg_approvals (
+        id TEXT PRIMARY KEY,
+        action TEXT NOT NULL,
+        target TEXT NOT NULL,
+        requested_by TEXT NOT NULL,
+        requested_unix DOUBLE PRECISION NOT NULL,
+        approved_by TEXT,
+        approved_unix DOUBLE PRECISION
+    )""",
     """CREATE TABLE IF NOT EXISTS eg_principals (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL UNIQUE,

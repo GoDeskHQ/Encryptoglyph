@@ -12,6 +12,8 @@ from __future__ import annotations
 import base64
 import os
 import re
+import secrets
+import time
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -352,11 +354,36 @@ def router(get_services, principal_of, operator_of) -> APIRouter:
 
     @api.post("/keys/{app}/{name}/versions/{version}/shred")
     def shred_version(request: Request, app: str, name: str, version: int):
-        """EG-07: operator-only crypto-shred of a retired version, with a receipt."""
+        """EG-07 + EG-11 dual control: one operator requests, a DIFFERENT operator approves
+        within 24 h by calling the same URL with ``?approve=<request id>``. Returns a receipt."""
         key_id = f"{app}/{name}"
-        if operator_of(request) is None:
+        who = operator_of(request)
+        if who is None:
             return _fail(401, "operator sign-in required")
+        services = get_services()
+        target = f"{key_id}#v{version}"
+        approve = request.query_params.get("approve", "")
+        if not approve:
+            rid = secrets.token_hex(12)
+            services.db.execute(
+                "INSERT INTO eg_approvals (id, action, target, requested_by, requested_unix) VALUES (?, ?, ?, ?, ?)",
+                (rid, "keys:shred", target, who, time.time()),
+            )
+            services.audit(f"operator:{who}", "shred-request", key_id, f"v{version}", request_id(request))
+            return JSONResponse({"pending": True, "approval_id": rid,
+                                 "note": "a second operator must approve within 24 h"}, status_code=202)
+        row = services.db.one(
+            "SELECT requested_by, requested_unix, approved_by FROM eg_approvals "
+            "WHERE id = ? AND action = 'keys:shred' AND target = ?", (approve, target))
+        if row is None or row[2] or row[1] < time.time() - 86400:
+            return _fail(404, "no open approval for this version")
+        if row[0] == who:
+            services.audit(f"operator:{who}", "shred-approve", key_id, "same-operator", request_id(request))
+            return _fail(403, "the approving operator must differ from the requester")
+        services.db.execute("UPDATE eg_approvals SET approved_by = ?, approved_unix = ? WHERE id = ?",
+                            (who, time.time(), approve))
         return guarded(request, "keys:shred", key_id,
-                       lambda s: JSONResponse(s.keys.shred_version(key_id, version)))
+                       lambda s: JSONResponse({**s.keys.shred_version(key_id, version),
+                                               "requested_by": row[0], "approved_by": who}))
 
     return api

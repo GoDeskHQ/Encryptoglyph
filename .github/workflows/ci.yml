@@ -336,6 +336,37 @@ jobs:
           command -v php >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq php-cli; }
           php sdk/php/tests/vectors_test.php
 
+  deps-audit:
+    name: deps-audit
+    runs-on: [self-hosted, godesk]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      # EG-11: dependency scanning. pip-audit and npm audit block; govulncheck reports
+      # (the Go module pins go 1.22, whose stdlib advisories are tracked in EG-11).
+      - name: pip-audit (api)
+        run: |
+          set -euo pipefail
+          export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"
+          command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
+          uv venv --seed --python 3.12 "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install -q pip-audit
+          "$RUNNER_TEMP/audit/bin/pip-audit" -r api/requirements.txt
+      - name: npm audit (e2e)
+        working-directory: e2e
+        run: npm audit --omit=dev
+      - name: govulncheck (bindings/go, report only)
+        continue-on-error: true
+        working-directory: bindings/go
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          "$(go env GOPATH)/bin/govulncheck" ./...
+      - name: SBOM (CycloneDX, api)
+        run: |
+          "$RUNNER_TEMP/audit/bin/pip" install -q cyclonedx-bom
+          "$RUNNER_TEMP/audit/bin/cyclonedx-py" requirements api/requirements.txt -o sbom-api.cdx.json
+          test -s sbom-api.cdx.json
+
   e2e:
     name: e2e
     runs-on: [self-hosted, godesk]
