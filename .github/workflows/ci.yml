@@ -99,18 +99,23 @@ jobs:
           "$VENV/bin/python" --version
           "$VENV/bin/python" -m pip install --upgrade pip
 
+      # The GitGoat runner runs jobs on the host, so a fixed port collides with
+      # a dev server left by an earlier job (403 with the new token). Use a
+      # free port and always stop this job's server (EG-06).
       - name: Local OpenBao (dev mode, CI only) for KEK provider tests
         run: |
           set -euo pipefail
           curl -fsSL -o "$RUNNER_TEMP/bao.tgz" \
             https://github.com/openbao/openbao/releases/download/v2.7.1/openbao_2.7.1_linux_amd64.tar.gz
           tar -xzf "$RUNNER_TEMP/bao.tgz" -C "$RUNNER_TEMP" bao
+          PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')
           TOKEN="ci-$(openssl rand -hex 12)"
           nohup "$RUNNER_TEMP/bao" server -dev -dev-root-token-id="$TOKEN" \
-            -dev-listen-address=127.0.0.1:18200 > "$RUNNER_TEMP/bao.log" 2>&1 &
-          for i in $(seq 1 30); do curl -fs http://127.0.0.1:18200/v1/sys/health >/dev/null && break; sleep 1; done
-          BAO_ADDR=http://127.0.0.1:18200 BAO_TOKEN="$TOKEN" "$RUNNER_TEMP/bao" secrets enable transit
-          echo "EG_TEST_OPENBAO_ADDR=http://127.0.0.1:18200" >> "$GITHUB_ENV"
+            -dev-listen-address=127.0.0.1:$PORT > "$RUNNER_TEMP/bao.log" 2>&1 &
+          echo "BAO_PID=$!" >> "$GITHUB_ENV"
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:$PORT/v1/sys/health >/dev/null && break; sleep 1; done
+          BAO_ADDR=http://127.0.0.1:$PORT BAO_TOKEN="$TOKEN" "$RUNNER_TEMP/bao" secrets enable transit
+          echo "EG_TEST_OPENBAO_ADDR=http://127.0.0.1:$PORT" >> "$GITHUB_ENV"
           echo "EG_TEST_OPENBAO_TOKEN=$TOKEN" >> "$GITHUB_ENV"
 
       - name: Pytest
@@ -118,6 +123,10 @@ jobs:
         run: |
           python -m pip install -r requirements-dev.txt
           pytest -rs
+
+      - name: Stop OpenBao
+        if: always()
+        run: kill "${BAO_PID:-0}" 2>/dev/null || true
 
   compose-config:
     name: compose-config
@@ -299,10 +308,19 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.22"
-          cache: false
+      # actions/setup-go failed on the GitGoat host runner (EG-06). Use the
+      # runner's Go when it is new enough, else a pinned tarball in RUNNER_TEMP.
+      - name: Go toolchain
+        run: |
+          set -euo pipefail
+          if command -v go >/dev/null 2>&1 && go version | grep -Eq 'go1\.(2[2-9]|[3-9][0-9])'; then
+            go version
+          else
+            curl -fsSL -o "$RUNNER_TEMP/go.tgz" https://go.dev/dl/go1.22.12.linux-amd64.tar.gz
+            tar -xzf "$RUNNER_TEMP/go.tgz" -C "$RUNNER_TEMP"
+            echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+            "$RUNNER_TEMP/go/bin/go" version
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

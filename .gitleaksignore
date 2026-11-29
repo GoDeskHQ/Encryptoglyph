@@ -1,0 +1,3 @@
+# Fake service token in an SDK unit test (EG-06). Not a real credential.
+f2e03dfb427c1eba4bf5f9214e0c3a0ac1c07776:sdk/js/test/service.test.js:generic-api-key:6
+050e321ea82b25e480733f2239882db3c538a884:sdk/js/test/service.test.js:generic-api-key:6
