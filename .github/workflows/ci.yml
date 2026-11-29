@@ -99,11 +99,25 @@ jobs:
           "$VENV/bin/python" --version
           "$VENV/bin/python" -m pip install --upgrade pip
 
+      - name: Local OpenBao (dev mode, CI only) for KEK provider tests
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/bao.tgz" \
+            https://github.com/openbao/openbao/releases/download/v2.7.1/openbao_2.7.1_linux_amd64.tar.gz
+          tar -xzf "$RUNNER_TEMP/bao.tgz" -C "$RUNNER_TEMP" bao
+          TOKEN="ci-$(openssl rand -hex 12)"
+          nohup "$RUNNER_TEMP/bao" server -dev -dev-root-token-id="$TOKEN" \
+            -dev-listen-address=127.0.0.1:18200 > "$RUNNER_TEMP/bao.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:18200/v1/sys/health >/dev/null && break; sleep 1; done
+          BAO_ADDR=http://127.0.0.1:18200 BAO_TOKEN="$TOKEN" "$RUNNER_TEMP/bao" secrets enable transit
+          echo "EG_TEST_OPENBAO_ADDR=http://127.0.0.1:18200" >> "$GITHUB_ENV"
+          echo "EG_TEST_OPENBAO_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+
       - name: Pytest
         working-directory: api
         run: |
           python -m pip install -r requirements-dev.txt
-          pytest
+          pytest -rs
 
   compose-config:
     name: compose-config
