@@ -1,0 +1,21 @@
+# RailYard verify pipeline. Mirrors the lint and pytest jobs in
+# .github/workflows/ci.yml. No compose up, no release, no deploy steps.
+# GitHub Actions stays enabled until a RailYard run is proven green.
+when:
+  event: [push, pull_request, manual]
+
+steps:
+  - name: lint
+    image: python:3.12-bookworm
+    commands:
+      - python -m pip install --upgrade pip
+      - python -m pip install ruff==0.16.10
+      - ruff check api
+
+  - name: test
+    image: python:3.12-bookworm
+    depends_on: [lint]
+    commands:
+      - python -m pip install --upgrade pip
+      - python -m pip install -r api/requirements-dev.txt
+      - (cd api && pytest -rs)
