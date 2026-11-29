@@ -7,6 +7,8 @@ const path = require("path");
 // Set once in the main process; workers inherit it.
 process.env.EG_E2E_DIR ??= fs.mkdtempSync(path.join(os.tmpdir(), "eg-e2e-"));
 const e2eDir = process.env.EG_E2E_DIR;
+// Host-mode CI passes a free port; never reuse a server in CI (it may be a stale one).
+const port = process.env.EG_E2E_PORT || "8765";
 
 module.exports = defineConfig({
   testDir: "./tests",
@@ -14,14 +16,14 @@ module.exports = defineConfig({
   fullyParallel: false,
   workers: 1,
   use: {
-    baseURL: "http://127.0.0.1:8765",
+    baseURL: `http://127.0.0.1:${port}`,
     trace: "off",
   },
   webServer: {
-    command: "python3 -m uvicorn main:app --host 127.0.0.1 --port 8765",
+    command: `python3 -m uvicorn main:app --host 127.0.0.1 --port ${port}`,
     cwd: "../api",
-    url: "http://127.0.0.1:8765/healthz",
-    reuseExistingServer: true,
+    url: `http://127.0.0.1:${port}/healthz`,
+    reuseExistingServer: !process.env.CI,
     env: {
       BUILD_SHA: "0123456789abcdef",
       EG_DEMO_SESSIONS: "1",

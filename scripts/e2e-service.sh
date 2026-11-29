@@ -26,6 +26,9 @@ cluster_addr = "http://127.0.0.1:$((BPORT + 1))"
 audit "file" "file" { options { file_path = "$W/audit/audit.log" } }
 HCL
 bao server -config="$W/bao.hcl" > "$W/bao.log" 2>&1 & BAO_PID=$!
+# EG_E2E_PIDFILE: CI's always() step kills these if the job is cancelled (traps don't run on SIGKILL).
+track() { [ -z "${EG_E2E_PIDFILE:-}" ] || echo "$1" >> "$EG_E2E_PIDFILE"; }
+track "$BAO_PID"
 for _ in $(seq 1 30); do curl -s "$BAO_ADDR/v1/sys/health" >/dev/null && break; sleep 0.5; done
 OUT="$W/init" SECRETS="$W/secrets" sh "$ROOT/scripts/openbao-init.sh" --apps gitgoat,portkyl
 
@@ -34,7 +37,7 @@ export EG_KEK_PROVIDER=openbao EG_OPENBAO_ADDR=$BAO_ADDR \
   EG_DATABASE_URL=${EG_E2E_DATABASE_URL:-sqlite:///$W/eg.db} EG_KEY_CACHE_TTL=0 BUILD_SHA=e2e
 start_api() {
   # exec so API_PID is uvicorn itself; killing a subshell would orphan the server.
-  (cd "$ROOT/api" && exec python -m uvicorn main:app --host 127.0.0.1 --port "$APORT" > "$W/api.log" 2>&1) & API_PID=$!
+  (cd "$ROOT/api" && exec python -m uvicorn main:app --host 127.0.0.1 --port "$APORT" > "$W/api.log" 2>&1) & API_PID=$!; track "$API_PID"
   for _ in $(seq 1 40); do
     kill -0 "$API_PID" 2>/dev/null || { echo "eg-api exited"; tail -20 "$W/api.log"; exit 1; }
     curl -fs "http://127.0.0.1:$APORT/healthz" >/dev/null && return; sleep 0.25
@@ -101,7 +104,7 @@ PY
 
 echo "sealing OpenBao (simulated outage)"
 kill "$BAO_PID"; wait "$BAO_PID" 2>/dev/null || true
-bao server -config="$W/bao.hcl" > "$W/bao2.log" 2>&1 & BAO_PID=$!
+bao server -config="$W/bao.hcl" > "$W/bao2.log" 2>&1 & BAO_PID=$!; track "$BAO_PID"
 for _ in $(seq 1 30); do curl -s "$BAO_ADDR/v1/sys/health" >/dev/null && break; sleep 0.5; done
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$EG_URL/v2/unwrap" -H "Authorization: Bearer $(cat "$W/token")" \
   -H 'Content-Type: application/json' -d "{\"key_id\":\"gitgoat/tokens\",\"ciphertext_b64\":\"$(python -c "import json;print(json.load(open('$EG_STATE'))['ct'])")\",\"context\":{\"table\":\"forge_tokens\",\"record_id\":\"7\",\"field\":\"token_enc\"}}")
