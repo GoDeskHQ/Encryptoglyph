@@ -47,8 +47,9 @@ def router(get_services) -> APIRouter:
             return None
         return services.operators.resolve(request.headers.get("x-eg-operator", ""))
 
-    api.state_principal = principal  # type: ignore[attr-defined]
-    api.state_operator = operator  # type: ignore[attr-defined]
+    from .v2_keys import router as keys_router
+
+    api.include_router(keys_router(svc, principal, operator))
 
     # -- operator sign-in (emailed code only) ------------------------------------------
     @api.post("/operator/login")
@@ -142,5 +143,14 @@ def router(get_services) -> APIRouter:
         if who is not None:
             return JSONResponse({"kind": "operator", "email": who})
         return _fail(401, "credentials required")
+
+    @api.get("/openapi.json", include_in_schema=False)
+    def openapi_doc(request: Request) -> JSONResponse:
+        # Served to authenticated callers only; the committed copy is api/openapi/.
+        if principal(request) is None and operator(request) is None:
+            return _fail(401, "credentials required")
+        from .openapi import v2_schema
+
+        return JSONResponse(v2_schema())
 
     return api

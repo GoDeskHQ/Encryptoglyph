@@ -1,0 +1,1100 @@
+{
+  "components": {
+    "schemas": {
+      "CiphertextRequest": {
+        "properties": {
+          "ciphertext_b64": {
+            "title": "Ciphertext B64",
+            "type": "string"
+          },
+          "context": {
+            "$ref": "#/components/schemas/Context",
+            "default": {
+              "field": "",
+              "record_id": "-",
+              "schema_version": 1,
+              "table": "default"
+            }
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_id",
+          "ciphertext_b64"
+        ],
+        "title": "CiphertextRequest",
+        "type": "object"
+      },
+      "Context": {
+        "description": "Record context bound into the AAD. Tenant and purpose come from the key.",
+        "properties": {
+          "field": {
+            "default": "",
+            "pattern": "^[A-Za-z0-9._:-]{0,64}$",
+            "title": "Field",
+            "type": "string"
+          },
+          "record_id": {
+            "default": "-",
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "default": 1,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "table": {
+            "default": "default",
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+            "title": "Table",
+            "type": "string"
+          }
+        },
+        "title": "Context",
+        "type": "object"
+      },
+      "CreateKey": {
+        "properties": {
+          "key_id": {
+            "examples": [
+              "gitgoat/tokens"
+            ],
+            "title": "Key Id",
+            "type": "string"
+          },
+          "purpose": {
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+            "title": "Purpose",
+            "type": "string"
+          },
+          "rotation_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rotation Days"
+          },
+          "tenant": {
+            "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+            "title": "Tenant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_id",
+          "tenant",
+          "purpose"
+        ],
+        "title": "CreateKey",
+        "type": "object"
+      },
+      "DataKey": {
+        "properties": {
+          "dek_b64": {
+            "title": "Dek B64",
+            "type": "string"
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "kid": {
+            "title": "Kid",
+            "type": "string"
+          },
+          "wrapped_dek": {
+            "title": "Wrapped Dek",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_id",
+          "kid",
+          "dek_b64",
+          "wrapped_dek"
+        ],
+        "title": "DataKey",
+        "type": "object"
+      },
+      "DataKeyDecrypt": {
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/Context",
+            "default": {
+              "field": "",
+              "record_id": "-",
+              "schema_version": 1,
+              "table": "default"
+            }
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "wrapped_dek": {
+            "description": "base64 envelope from /v2/datakey",
+            "title": "Wrapped Dek",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_id",
+          "wrapped_dek"
+        ],
+        "title": "DataKeyDecrypt",
+        "type": "object"
+      },
+      "DataKeyRequest": {
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/Context",
+            "default": {
+              "field": "",
+              "record_id": "-",
+              "schema_version": 1,
+              "table": "default"
+            }
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_id"
+        ],
+        "title": "DataKeyRequest",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "MinVersion": {
+        "properties": {
+          "min_version": {
+            "minimum": 1.0,
+            "title": "Min Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_version"
+        ],
+        "title": "MinVersion",
+        "type": "object"
+      },
+      "Rewrapped": {
+        "properties": {
+          "ciphertext_b64": {
+            "title": "Ciphertext B64",
+            "type": "string"
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "kid": {
+            "title": "Kid",
+            "type": "string"
+          },
+          "rewrapped": {
+            "title": "Rewrapped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key_id",
+          "kid",
+          "ciphertext_b64",
+          "rewrapped"
+        ],
+        "title": "Rewrapped",
+        "type": "object"
+      },
+      "Unwrapped": {
+        "properties": {
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "kid": {
+            "title": "Kid",
+            "type": "string"
+          },
+          "needs_rewrap": {
+            "title": "Needs Rewrap",
+            "type": "boolean"
+          },
+          "plaintext_b64": {
+            "title": "Plaintext B64",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_id",
+          "kid",
+          "plaintext_b64",
+          "needs_rewrap"
+        ],
+        "title": "Unwrapped",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "WrapRequest": {
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/Context",
+            "default": {
+              "field": "",
+              "record_id": "-",
+              "schema_version": 1,
+              "table": "default"
+            }
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "plaintext_b64": {
+            "description": "base64, at most 64 KiB decoded",
+            "title": "Plaintext B64",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_id",
+          "plaintext_b64"
+        ],
+        "title": "WrapRequest",
+        "type": "object"
+      },
+      "Wrapped": {
+        "properties": {
+          "ciphertext_b64": {
+            "title": "Ciphertext B64",
+            "type": "string"
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "kid": {
+            "title": "Kid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_id",
+          "kid",
+          "ciphertext_b64"
+        ],
+        "title": "Wrapped",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "operator": {
+        "in": "header",
+        "name": "X-EG-Operator",
+        "type": "apiKey"
+      },
+      "service": {
+        "bearerFormat": "egs_<id>_<secret>",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Internal-only key service. Apps authenticate with `Authorization: Bearer egs_...` (one scoped principal per app); operators with `X-EG-Operator` from the emailed-code login (never TOTP). Tenant and purpose come from the named key and are bound into every envelope's AAD.",
+    "title": "Encryptoglyph service API",
+    "version": "0.2.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v2/admin/principals": {
+      "get": {
+        "operationId": "list_principals_v2_admin_principals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Principals"
+      },
+      "post": {
+        "operationId": "issue_principal_v2_admin_principals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Issue Principal"
+      }
+    },
+    "/v2/admin/principals/{pid}/disable": {
+      "post": {
+        "operationId": "disable_principal_v2_admin_principals__pid__disable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "title": "Pid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disable Principal"
+      }
+    },
+    "/v2/datakey": {
+      "post": {
+        "operationId": "new_datakey_v2_datakey_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataKey"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Datakey",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/datakey/decrypt": {
+      "post": {
+        "operationId": "decrypt_datakey_v2_datakey_decrypt_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataKeyDecrypt"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataKey"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decrypt Datakey",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/keys": {
+      "get": {
+        "operationId": "list_keys_v2_keys_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Keys",
+        "tags": [
+          "keys"
+        ]
+      },
+      "post": {
+        "operationId": "create_key_v2_keys_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Key",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/keys/{app}/{name}": {
+      "get": {
+        "operationId": "get_key_v2_keys__app___name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "title": "App",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Key",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/keys/{app}/{name}/disable": {
+      "post": {
+        "operationId": "disable_key_v2_keys__app___name__disable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "title": "App",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disable Key",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/keys/{app}/{name}/enable": {
+      "post": {
+        "operationId": "enable_key_v2_keys__app___name__enable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "title": "App",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enable Key",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/keys/{app}/{name}/min-version": {
+      "post": {
+        "operationId": "set_min_version_v2_keys__app___name__min_version_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "title": "App",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MinVersion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Min Version",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/keys/{app}/{name}/rotate": {
+      "post": {
+        "operationId": "rotate_key_v2_keys__app___name__rotate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "title": "App",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rotate Key",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/operator/login": {
+      "post": {
+        "operationId": "operator_login_v2_operator_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Operator Login"
+      }
+    },
+    "/v2/operator/logout": {
+      "post": {
+        "operationId": "operator_logout_v2_operator_logout_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Operator Logout"
+      }
+    },
+    "/v2/operator/verify": {
+      "post": {
+        "operationId": "operator_verify_v2_operator_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Operator Verify"
+      }
+    },
+    "/v2/rewrap": {
+      "post": {
+        "description": "Re-seal under the current version without returning plaintext.",
+        "operationId": "rewrap_blob_v2_rewrap_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CiphertextRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rewrapped"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rewrap Blob",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/unwrap": {
+      "post": {
+        "operationId": "unwrap_v2_unwrap_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CiphertextRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unwrapped"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unwrap",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/whoami": {
+      "get": {
+        "operationId": "whoami_v2_whoami_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Whoami"
+      }
+    },
+    "/v2/wrap": {
+      "post": {
+        "operationId": "wrap_v2_wrap_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WrapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wrapped"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Wrap",
+        "tags": [
+          "keys"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "service": []
+    },
+    {
+      "operator": []
+    }
+  ]
+}
