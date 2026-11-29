@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# EG-12 pre-commit: block secrets and lint before they reach a commit.
+# Install once per clone: git config core.hooksPath scripts/hooks
+set -euo pipefail
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --no-banner
+else
+  echo "pre-commit: gitleaks not installed; skipping secret scan (CI still runs it)" >&2
+fi
+if git diff --cached --name-only | grep -q '^api/.*\.py$' && command -v ruff >/dev/null 2>&1; then
+  ruff check api
+fi
+if git diff --cached --name-only | grep -Eq '(^|/)\.env$|(^|/)secrets/'; then
+  echo "pre-commit: refusing to commit .env or secrets/ files" >&2
+  exit 1
+fi
