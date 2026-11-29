@@ -422,7 +422,10 @@ jobs:
           "$(go env GOPATH)/bin/govulncheck" ./...
       - name: SBOM (CycloneDX, api)
         run: |
-          "$RUNNER_TEMP/audit/bin/pip" install -q cyclonedx-bom
+          # The act image has no python3.12-dev (Python.h). cyclonedx-python-lib's
+          # validation extra pulls lxml; without --only-binary pip falls back to
+          # compiling 6.2.1 from sdist and the job dies (run 7754).
+          "$RUNNER_TEMP/audit/bin/pip" install -q --only-binary=:all: cyclonedx-bom
           "$RUNNER_TEMP/audit/bin/cyclonedx-py" requirements api/requirements.txt -o sbom-api.cdx.json
           test -s sbom-api.cdx.json
 
