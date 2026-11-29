@@ -2,7 +2,7 @@
 
 Dustin's standing rule (2026-11-15): every GoDesk project that needs encryption uses Encryptoglyph. Gaps in this repository get fixed here. Other repositories are not changed by the notes below.
 
-Survey date: 2026-11-14. Reads were the default branch of each GitHub repo (Portkyl `master`, Cache-Me-Outside `unstable`, Bloodlines `master`, ittia `master`; the rest `main` unless a file said otherwise). Algorithms are quoted from files that were opened. Where a cipher was not opened, the note says so.
+Survey date: 2026-11-14 (status refreshed 2026-11-29 below). Repositories now live on GitGoat as `Godeskadmin/<name>`; the `GoDeskio/...` names below are the old GitHub paths (GitHub is a mirror under GoDeskHQ). Reads were the default branch of each GitHub repo (Portkyl `master`, Cache-Me-Outside `unstable`, Bloodlines `master`, ittia `master`; the rest `main` unless a file said otherwise). Algorithms are quoted from files that were opened. Where a cipher was not opened, the note says so.
 
 ## Packages
 
@@ -10,13 +10,25 @@ All three check `testvectors/envelope.json` (v1 AES-256-GCM, v2 XChaCha20-Poly13
 
 | Consumer | Package | Install |
 | --- | --- | --- |
-| Node.js >= 24 (Konektor, GitGoat portal, ittia API, Bloodlines, Pennington) | `@godesk/encryptoglyph` | `npm install github:GoDeskio/Encryptoglyph#<ref>` or `npm install ./sdk/js` or the tarball `sdk/js/godesk-encryptoglyph-0.2.0.tgz`. No `wasm-pack`. |
-| Go (RailYard, Portkyl, and any other Go service) | `gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go` | `go get gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go@<ref>` |
-| Python (WatchTower-Core, the sites, the API) | `eg-crypto` (`api/eg_crypto`) | `pip install` of the `api` directory. That install does not pull FastAPI. |
+| Node.js >= 24 (Konektor, GitGoat portal, ittia API, Bloodlines) | `@godesk/encryptoglyph` | `npm install @godesk/encryptoglyph --registry https://gitgoat.io/api/packages/Godeskadmin/npm/` (from v0.3.0), or `npm install ./sdk/js` |
+| Go (RailYard, Portkyl, and any other Go service) | `gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go` | `GOPRIVATE=gitgoat.io go get gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go@<tag>` |
+| Python (WatchTower-Core, the sites, the API) | `eg-crypto` (`api/eg_crypto`) | `pip install eg-crypto --index-url https://gitgoat.io/api/packages/Godeskadmin/pypi/simple` (from v0.3.0), or `pip install ./api` |
+| PHP 8.1+ (Hostrack / FOSSBilling) | `godesk/encryptoglyph` (`sdk/php`) | copy or path-require `sdk/php` (composer `classmap`); needs `ext-sodium` + `ext-openssl` |
 
-Those three packages are in pull requests [#29](https://github.com/GoDeskio/Encryptoglyph/pull/29) (Node), [#30](https://github.com/GoDeskio/Encryptoglyph/pull/30) (Go), and [#31](https://github.com/GoDeskio/Encryptoglyph/pull/31) (Python). Until they are on `main`, install from those refs. Rust (`crates/encryptoglyph`) is already the source of truth on `main`.
+Every package checks the same vectors in CI and ships a `/v2` service client (wrap/unwrap/rewrap, data keys, DEK cache with TTL and max uses). Pennington still runs on workerd, where `node:crypto` ChaCha20 may be missing: use the `/v2` service from a sidecar or wait for the WebCrypto/WASM build (EG-10, open).
 
 The envelope module in `@godesk/encryptoglyph` uses `node:crypto`. It is a Node library. `sdk/js/encryptoglyph.js` is still the browser client for the `/v1` sidecar and does not seal locally.
+
+## Status 2026-11-29
+
+| App | State |
+| --- | --- |
+| Portkyl | Merged on `master` (#22): `PORTKYL_CRYPTO_BACKEND=encryptoglyph` + `PORTKYL_EG_URL` wraps the seal root with the service (`data/seal.key.eg`), PKSL rewrapped on read. Not enabled in production; the `seal.key` move waits for Dustin. |
+| GitGoat | Merged on `main` (#21): key ring with kids, `v2:<kid>:` envelopes, optional Encryptoglyph-wrapped data keys (`GITGOAT_EG_URL`), rewrap on start. Emailed sign-in code only (#19). |
+| Konektor | Adopted `@godesk/encryptoglyph`. |
+| ittia | Authenticator apps removed; emailed 6-digit code (`LOGIN_EMAIL_CODE`). Data-key adoption is Phase 3. |
+| Pennington | Runs in a container on web-g3 (wrangler/workerd). Needs the workerd build or the service client. |
+| Hostrack | PHP SDK available (`sdk/php`). |
 
 ## Key custody
 

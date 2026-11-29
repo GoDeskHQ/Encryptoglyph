@@ -89,13 +89,13 @@ The existing sealed fingerprint download is not a key backup or restore test.
 
 ## Updates
 
-`VERSION` is the product version. `GET /v1/update` compares it with the public GitHub release for `GoDeskio/Encryptoglyph` and returns `update_available` without downloading anything.
+`VERSION` is the product version. `GET /v1/update` compares it with the latest GitGoat release for `Godeskadmin/Encryptoglyph` (GitGoat is the primary; GitHub is a mirror and publishes nothing) and returns `update_available` without downloading anything. Set `EG_UPDATE_TOKEN_FILE` to a `read:repository` token file, because the GitGoat API requires sign-in.
 
 ```bash
 python scripts/encryptoglyph-update.py --check
 python scripts/encryptoglyph-update.py --download /tmp/encryptoglyph-next
 ```
 
-The downloader accepts only `https://api.github.com/repos/GoDeskio/Encryptoglyph/tarball/<tag>`, checks the gzip header, and extracts into a new directory. It does not run the archive.
+The downloader accepts only GitGoat archive URLs for `Godeskadmin/Encryptoglyph` (see `allowed_tarball` in `api/eg_api/updater.py`), checks the gzip header, and extracts into a new directory. It does not run the archive.
 
-Tagged releases (`v*`) are checked by `.github/workflows/release.yml`, which fails if the tag disagrees with `VERSION`. Publishing the GitHub release is a separate maintainer step. This tree does not deploy.
+Tagged releases (`v*`) run `.github/workflows/release.yml` on the GitGoat runners: it checks the tag against `VERSION`, builds, signs and pushes the image, and publishes the npm and PyPI packages to GitGoat (see `docs/RELEASING.md`). This tree does not deploy.

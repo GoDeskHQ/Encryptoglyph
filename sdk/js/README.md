@@ -21,8 +21,8 @@ npm install @godesk/encryptoglyph --registry https://gitgoat.io/api/packages/God
 From git, after this package is on the ref you name:
 
 ```bash
-npm install github:GoDeskio/Encryptoglyph#<ref>
-npm install github:GoDeskio/Encryptoglyph#<ref>:sdk/js
+npm install @godesk/encryptoglyph --registry https://gitgoat.io/api/packages/Godeskadmin/npm/
+npm install git+https://gitgoat.io/Godeskadmin/Encryptoglyph.git#<ref>
 ```
 
 The repository root `package.json` and `sdk/js/package.json` both publish `@godesk/encryptoglyph`. `bindings/ts` is the same runtime with the TypeScript wrapper source.

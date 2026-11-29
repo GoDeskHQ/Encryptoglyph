@@ -9,7 +9,11 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 W=$(mktemp -d); trap 'kill ${API_PID:-} ${BAO_PID:-} 2>/dev/null || true; rm -rf "$W"' EXIT
-BPORT=${EG_E2E_BAO_PORT:-18400}; APORT=${EG_E2E_API_PORT:-18765}
+# Free ports by default: the CI runner is host-mode, so a leftover server from an earlier
+# (killed) run must not answer for this one.
+free_port() { python -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])'; }
+BPORT=${EG_E2E_BAO_PORT:-$(free_port)}; APORT=${EG_E2E_API_PORT:-$(free_port)}
+[ "$BPORT" != "$APORT" ] || APORT=$(free_port)
 export BAO_ADDR=http://127.0.0.1:$BPORT
 mkdir -p "$W/raft" "$W/audit"
 cat > "$W/bao.hcl" <<HCL
@@ -29,8 +33,12 @@ export EG_KEK_PROVIDER=openbao EG_OPENBAO_ADDR=$BAO_ADDR \
   EG_OPENBAO_ROLE_ID_FILE="$W/secrets/openbao-role-id" EG_OPENBAO_SECRET_ID_FILE="$W/secrets/openbao-secret-id" \
   EG_DATABASE_URL=${EG_E2E_DATABASE_URL:-sqlite:///$W/eg.db} EG_KEY_CACHE_TTL=0 BUILD_SHA=e2e
 start_api() {
-  (cd "$ROOT/api" && python -m uvicorn main:app --host 127.0.0.1 --port "$APORT" > "$W/api.log" 2>&1) & API_PID=$!
-  for _ in $(seq 1 40); do curl -fs "http://127.0.0.1:$APORT/healthz" >/dev/null && return; sleep 0.25; done
+  # exec so API_PID is uvicorn itself; killing a subshell would orphan the server.
+  (cd "$ROOT/api" && exec python -m uvicorn main:app --host 127.0.0.1 --port "$APORT" > "$W/api.log" 2>&1) & API_PID=$!
+  for _ in $(seq 1 40); do
+    kill -0 "$API_PID" 2>/dev/null || { echo "eg-api exited"; tail -20 "$W/api.log"; exit 1; }
+    curl -fs "http://127.0.0.1:$APORT/healthz" >/dev/null && return; sleep 0.25
+  done
   echo "eg-api did not start"; tail -20 "$W/api.log"; exit 1
 }
 start_api

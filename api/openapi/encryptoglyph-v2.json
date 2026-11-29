@@ -973,7 +973,7 @@
     },
     "/v2/keys/{app}/{name}/versions/{version}/shred": {
       "post": {
-        "description": "EG-07: operator-only crypto-shred of a retired version, with a receipt.",
+        "description": "EG-07 + EG-11 dual control: one operator requests, a DIFFERENT operator approves\nwithin 24 h by calling the same URL with ``?approve=<request id>``. Returns a receipt.",
         "operationId": "shred_version_v2_keys__app___name__versions__version__shred_post",
         "parameters": [
           {

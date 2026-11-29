@@ -114,6 +114,39 @@ def _context(body: dict) -> RecordContext | None:
     )
 
 
+class _RateLimit(BaseHTTPMiddleware):
+    """EG-11: fixed-window limit per caller on /v2 (bearer token prefix, else client IP).
+
+    ``EG_RATE_LIMIT_PER_MIN`` (default 1200; 0 disables). Over the limit -> 429 + Retry-After.
+    """
+
+    def __init__(self, app, per_min: int | None = None):
+        super().__init__(app)
+        self.per_min = int(os.environ.get("EG_RATE_LIMIT_PER_MIN", "1200")) if per_min is None else per_min
+        self.windows: dict[str, tuple[int, int]] = {}
+
+    async def dispatch(self, request: Request, call_next):
+        if self.per_min <= 0 or not request.url.path.startswith("/v2/"):
+            return await call_next(request)
+        auth = request.headers.get("authorization", "")
+        # Token id part only (egs_<id>_...), never the secret.
+        who = auth.split("_")[1][:32] if auth.lower().startswith("bearer egs_") and auth.count("_") >= 2 else (
+            request.client.host if request.client else "-")
+        window = int(time.time() // 60)
+        start, count = self.windows.get(who, (window, 0))
+        if start != window:
+            start, count = window, 0
+        count += 1
+        self.windows[who] = (start, count)
+        if len(self.windows) > 10000:
+            self.windows = {k: v for k, v in self.windows.items() if v[0] == window}
+        if count > self.per_min:
+            response = JSONResponse({"error": "rate limited"}, status_code=429)
+            response.headers["Retry-After"] = str(60 - int(time.time()) % 60)
+            return response
+        return await call_next(request)
+
+
 class _Headers(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         response = await call_next(request)
@@ -143,6 +176,7 @@ def create_app(services: Services | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.services = services if services is not None else services_from_env()
     app.add_middleware(_Headers)
+    app.add_middleware(_RateLimit)
     app.state.store = Store()
     app.state.tokens = TokenStore()
     app.state.gate = ReauthGate(os.urandom(32))

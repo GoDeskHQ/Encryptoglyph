@@ -54,3 +54,9 @@ python3 scripts/check-license-metadata.py --require-cargo-metadata
 ## Code of conduct
 
 This project uses the [Contributor Covenant](CODE_OF_CONDUCT.md). Report conduct issues to [security@komboe.com](mailto:security@komboe.com).
+
+## Secrets hygiene (EG-12)
+
+- Run `git config core.hooksPath scripts/hooks` once per clone. The hook runs `gitleaks protect --staged`, `ruff check api`, and refuses `.env` / `secrets/` files.
+- New settings go in `deploy/.env.example` by name (a test enforces this). Values live in files under `EG_SECRETS_DIR` or the vault, never in git.
+- CI runs gitleaks over the full history on GitGoat (`fetch-depth: 0`). Test fixtures that look like tokens are built at runtime; unavoidable historical hits go in `.gitleaksignore` by fingerprint.

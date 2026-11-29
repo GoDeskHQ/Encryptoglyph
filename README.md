@@ -1,7 +1,7 @@
 # Encryptoglyph
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![CI](https://github.com/GoDeskio/Encryptoglyph/actions/workflows/ci.yml/badge.svg)](https://github.com/GoDeskio/Encryptoglyph/actions/workflows/ci.yml)
+[![CI](https://gitgoat.io/Godeskadmin/Encryptoglyph/actions/workflows/ci.yml/badge.svg?branch=main)](https://gitgoat.io/Godeskadmin/Encryptoglyph/actions?workflow=ci.yml)
 
 ![Encryptoglyph: encryption at rest, key custody, and encrypted backup](docs/img/social-preview.png)
 
@@ -209,10 +209,10 @@ npm run build:wasm:node
 node vector-test.cjs pkg-node
 ```
 
-Git installs use the repository root `package.json`, which points at the same files:
+Git installs use the repository root `package.json`, which points at the same files (GitGoat is the primary; GitHub is a mirror):
 
 ```bash
-npm install github:GoDeskio/Encryptoglyph#<ref>
+npm install git+https://gitgoat.io/Godeskadmin/Encryptoglyph.git#<ref>
 ```
 
 Releases publish `@godesk/encryptoglyph` to the private GitGoat npm registry (`https://gitgoat.io/api/packages/Godeskadmin/npm/`).
