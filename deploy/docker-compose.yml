@@ -1,6 +1,8 @@
-# Encryptoglyph skeleton. Data services stay on the internal network.
-# Only eg-api and eg-console join the external proxy-net for Traefik.
-# Secrets come from env_file (.env, gitignored). No host ports.
+# Encryptoglyph service. Data services stay on the internal network.
+# Only eg-api and eg-console join the external proxy-net for Traefik (LAN/Portkyl only;
+# never a public router for /v2). No host ports.
+# Secrets are files under ${EG_SECRETS_DIR:-./secrets} (gitignored, 0600, owned by uid
+# 65534 for eg-api), never env values. Bootstrap: docs/OPENBAO-RUNBOOK.md.
 
 services:
   openbao:
@@ -13,18 +15,28 @@ services:
         soft: -1
         hard: -1
     command: ["server", "-config=/openbao/config/config.hcl"]
-    env_file:
-      - .env
+    environment:
+      BAO_ADDR: http://127.0.0.1:8200
     volumes:
       - openbao-data:/openbao/data
+      - openbao-audit:/openbao/audit
       - ./openbao/config.hcl:/openbao/config/config.hcl:ro
+      # Bootstrap only (runbook): scripts, policies and the private output dirs.
+      - ../scripts:/eg-scripts:ro
+      - ./openbao/policies:/eg-policies:ro
+      - ${EG_SECRETS_DIR:-./secrets}:/eg-secrets
+      - ${EG_INIT_DIR:-./init-out}:/eg-init
     networks:
       - internal
 
   postgres:
     image: postgres:16
-    env_file:
-      - .env
+    environment:
+      POSTGRES_USER: encryptoglyph
+      POSTGRES_DB: encryptoglyph
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+    secrets:
+      - postgres-password
     volumes:
       - postgres-data:/var/lib/postgresql/data
     networks:
@@ -34,9 +46,36 @@ services:
     build:
       context: ..
       dockerfile: api/Dockerfile
-    image: encryptoglyph-api:local
-    env_file:
-      - .env
+    image: ${EG_API_IMAGE:-encryptoglyph-api:local}
+    environment:
+      BUILD_SHA: ${BUILD_SHA:-unknown}
+      EG_DATABASE_URL_FILE: /run/secrets/database-url
+      EG_KEK_PROVIDER: openbao
+      EG_OPENBAO_ADDR: http://openbao:8200
+      EG_OPENBAO_ROLE_ID_FILE: /run/secrets/openbao-role-id
+      EG_OPENBAO_SECRET_ID_FILE: /run/secrets/openbao-secret-id
+      EG_KEY_CACHE_TTL: "300"
+      EG_OPERATOR_EMAILS: ${EG_OPERATOR_EMAILS:-}
+      EG_SMTP_HOST: ${EG_SMTP_HOST:-}
+      EG_SMTP_PORT: ${EG_SMTP_PORT:-587}
+      EG_SMTP_USER: ${EG_SMTP_USER:-}
+      EG_SMTP_PASSWORD_FILE: /run/secrets/smtp-password
+      EG_MAIL_FROM: ${EG_MAIL_FROM:-Encryptoglyph <donotreply@godesk.io>}
+    secrets:
+      - database-url
+      - openbao-role-id
+      - openbao-secret-id
+      - smtp-password
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - openbao
+      - postgres
     networks:
       - internal
       - proxy-net
@@ -52,10 +91,39 @@ services:
     build:
       context: ..
       dockerfile: api/Dockerfile
-    image: encryptoglyph-console:local
-    env_file:
-      - .env
+    image: ${EG_API_IMAGE:-encryptoglyph-api:local}
+    # Same image; operators sign in with an emailed code before any console action.
+    environment:
+      BUILD_SHA: ${BUILD_SHA:-unknown}
+      EG_DATABASE_URL_FILE: /run/secrets/database-url
+      EG_KEK_PROVIDER: openbao
+      EG_OPENBAO_ADDR: http://openbao:8200
+      EG_OPENBAO_ROLE_ID_FILE: /run/secrets/openbao-role-id
+      EG_OPENBAO_SECRET_ID_FILE: /run/secrets/openbao-secret-id
+      EG_KEY_CACHE_TTL: "300"
+      EG_OPERATOR_EMAILS: ${EG_OPERATOR_EMAILS:-}
+      EG_SMTP_HOST: ${EG_SMTP_HOST:-}
+      EG_SMTP_PORT: ${EG_SMTP_PORT:-587}
+      EG_SMTP_USER: ${EG_SMTP_USER:-}
+      EG_SMTP_PASSWORD_FILE: /run/secrets/smtp-password
+      EG_MAIL_FROM: ${EG_MAIL_FROM:-Encryptoglyph <donotreply@godesk.io>}
+    secrets:
+      - database-url
+      - openbao-role-id
+      - openbao-secret-id
+      - smtp-password
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - openbao
+      - postgres
     networks:
+      - internal
       - proxy-net
     labels:
       traefik.enable: "true"
@@ -74,6 +142,18 @@ services:
     networks:
       - internal
 
+secrets:
+  postgres-password:
+    file: ${EG_SECRETS_DIR:-./secrets}/postgres-password
+  database-url:
+    file: ${EG_SECRETS_DIR:-./secrets}/database-url
+  openbao-role-id:
+    file: ${EG_SECRETS_DIR:-./secrets}/openbao-role-id
+  openbao-secret-id:
+    file: ${EG_SECRETS_DIR:-./secrets}/openbao-secret-id
+  smtp-password:
+    file: ${EG_SECRETS_DIR:-./secrets}/smtp-password
+
 networks:
   internal:
     internal: true
@@ -83,5 +163,6 @@ networks:
 
 volumes:
   openbao-data:
+  openbao-audit:
   postgres-data:
   restic-data:

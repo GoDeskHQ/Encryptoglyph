@@ -61,5 +61,24 @@ for path in ("/docs", "/redoc", "/openapi.json", "/swagger"):
     else:
         raise SystemExit(f"{path} was reachable")
 
+# EG-02/03: no anonymous keyrings, no anonymous OpenAPI.
+for path in ("/v1/sessions", "/v2/keys", "/v2/wrap"):
+    req = urllib.request.Request(base + path, data=b"{}", method="POST",
+                                 headers={"Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req, timeout=5)
+    except urllib.error.HTTPError as exc:
+        if exc.code not in (401, 422, 503):
+            raise SystemExit(f"anonymous POST {path} returned {exc.code}")
+    else:
+        raise SystemExit(f"anonymous POST {path} succeeded")
+try:
+    urllib.request.urlopen(base + "/v2/openapi.json", timeout=5)
+except urllib.error.HTTPError as exc:
+    if exc.code != 401:
+        raise SystemExit(f"/v2/openapi.json returned {exc.code}")
+else:
+    raise SystemExit("/v2/openapi.json was public")
+
 print("exposure ok")
 PY
