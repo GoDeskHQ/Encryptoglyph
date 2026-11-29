@@ -7,7 +7,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 image="encryptoglyph-api:exposure"
-name="encryptoglyph-exposure-$$"
+# CI passes a per-run name so an always() step can remove it even if this shell is killed.
+name="${EG_EXPOSURE_NAME:-encryptoglyph-exposure-$$}"
 sha="0123456789abcdef0123456789abcdef"
 expected="${sha:0:12}"
 
