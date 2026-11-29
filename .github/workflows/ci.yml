@@ -330,6 +330,11 @@ jobs:
       - name: Node vectors and client
         working-directory: sdk/js
         run: node --test test/*.test.js
+      - name: PHP vectors and client (EG-10)
+        run: |
+          set -euo pipefail
+          command -v php >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq php-cli; }
+          php sdk/php/tests/vectors_test.php
 
   e2e:
     name: e2e
