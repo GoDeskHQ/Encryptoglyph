@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# main pushes must never be cancelled by a newer push (EG-06): every main
+# commit gets a full run. PR branches still cancel superseded runs.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   lint:
@@ -250,6 +252,26 @@ jobs:
 
       - name: License fields are Apache-2.0
         run: python3 scripts/check-license-metadata.py
+
+  sdks:
+    name: sdks
+    runs-on: [self-hosted, godesk]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Go vectors and client
+        working-directory: bindings/go
+        run: go test ./...
+      - name: Node vectors and client
+        working-directory: sdk/js
+        run: node --test test/
 
   e2e:
     name: e2e
