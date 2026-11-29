@@ -18,7 +18,7 @@ concurrency:
 jobs:
   lint:
     name: lint
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -62,7 +62,7 @@ jobs:
 
   pytest:
     name: pytest
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -130,7 +130,7 @@ jobs:
 
   compose-config:
     name: compose-config
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -146,7 +146,7 @@ jobs:
 
   gitleaks:
     name: gitleaks
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -162,7 +162,7 @@ jobs:
 
   built-shell-assert:
     name: built-shell-assert
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -177,7 +177,7 @@ jobs:
 
   rust-core:
     name: rust-core
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
       run:
@@ -245,7 +245,7 @@ jobs:
 
   license-metadata:
     name: license-metadata
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
@@ -287,7 +287,7 @@ jobs:
 
   e2e-service:
     name: e2e-service
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -314,7 +314,7 @@ jobs:
 
   sdks:
     name: sdks
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
@@ -348,20 +348,26 @@ jobs:
 
   deps-audit:
     name: deps-audit
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       # EG-11: dependency scanning. pip-audit and npm audit block; govulncheck reports
       # (the Go module pins go 1.22, whose stdlib advisories are tracked in EG-11).
+      # The VPS act image can leave ~/.cache writable by another user;
+      # platformdirs/pip-audit then raises PermissionError. Use $RUNNER_TEMP
+      # (not ${{ runner.temp }} at job env — Forgejo schema rejects `runner`).
       - name: pip-audit (api)
         run: |
           set -euo pipefail
           export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"
+          export XDG_CACHE_HOME="$RUNNER_TEMP/xdg-cache"
+          mkdir -p "$XDG_CACHE_HOME"
+          echo "XDG_CACHE_HOME=$XDG_CACHE_HOME" >> "$GITHUB_ENV"
           command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
           uv venv --seed --python 3.12 "$RUNNER_TEMP/audit"
           "$RUNNER_TEMP/audit/bin/pip" install -q pip-audit
-          "$RUNNER_TEMP/audit/bin/pip-audit" -r api/requirements.txt
+          "$RUNNER_TEMP/audit/bin/pip-audit" --cache-dir "$RUNNER_TEMP/pip-audit-cache" -r api/requirements.txt
       # The host runner has no node/npm on PATH (exit 127 after pip-audit, EG-06).
       - uses: actions/setup-node@v4
         with:
@@ -391,7 +397,7 @@ jobs:
 
   e2e:
     name: e2e
-    runs-on: [self-hosted, godesk]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
