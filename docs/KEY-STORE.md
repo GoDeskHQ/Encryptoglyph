@@ -24,3 +24,20 @@ never from env values. See `docs/OPENBAO-RUNBOOK.md` (EG-04) for init, unseal an
 Availability: apps cache unwrapped data keys in memory with a bounded TTL, and the
 service caches roots, so a short OpenBao or Encryptoglyph outage does not take sites
 down. Only new keys and cold starts need both up.
+
+## Service auth (EG-02)
+
+* **Apps** call `/v2` with `Authorization: Bearer egs_<id>_<secret>`. An operator issues
+  one principal per app, scoped to key prefixes (`gitgoat/`) and ops. Only a hash of the
+  token is stored; there is no 30-day cap for service principals; `disable` revokes.
+* **Operators** sign in with an **emailed 6-digit code only** (never authenticator
+  apps or TOTP): `POST /v2/operator/login {email}` then `POST /v2/operator/verify
+  {email, code}` returns an `X-EG-Operator` session (8 h). Codes: 10-minute expiry,
+  5 attempts, one send per 60 s, no address enumeration. Allow-list with
+  `EG_OPERATOR_EMAILS` or `python -m eg_api.admin add-operator`.
+* Mail: `EG_SMTP_HOST`, `EG_SMTP_PORT`, `EG_SMTP_USER`, `EG_SMTP_PASSWORD_FILE`,
+  `EG_MAIL_FROM` (tests use `EG_MAIL_OUTBOX_DIR`).
+* `POST /v1/sessions` (the in-memory console keyring) now needs an operator session,
+  unless `EG_DEMO_SESSIONS=1` (tests and local demos only).
+* Bootstrap without mail: `docker compose exec eg-api python -m eg_api.admin
+  issue-principal portkyl --prefix portkyl/` prints the token once.

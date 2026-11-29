@@ -16,6 +16,7 @@ module.exports = defineConfig({
     reuseExistingServer: true,
     env: {
       BUILD_SHA: "0123456789abcdef",
+      EG_DEMO_SESSIONS: "1",
     },
   },
 });

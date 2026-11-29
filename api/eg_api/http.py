@@ -27,9 +27,11 @@ from eg_crypto.envelope import blind_index, fingerprint
 from eg_crypto.reauth import ReauthGate, ReauthRequired
 
 from .agent import answer
+from .services import Services, services_from_env
 from .store import Store
 from .tokens import TokenStore, parse_scopes, parse_ttl
 from .updater import check_release, github_fetch, read_version
+from .v2 import router as v2_router
 
 _ID = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 _FORBIDDEN = {
@@ -119,8 +121,9 @@ class _Headers(BaseHTTPMiddleware):
         return response
 
 
-def create_app() -> FastAPI:
+def create_app(services: Services | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.services = services if services is not None else services_from_env()
     app.add_middleware(_Headers)
     app.state.store = Store()
     app.state.tokens = TokenStore()
@@ -178,8 +181,20 @@ def create_app() -> FastAPI:
     def update_check() -> dict[str, object]:
         return check_release(app.state.version, github_fetch)
 
+    app.include_router(v2_router(lambda: app.state.services))
+
+    def demo_sessions() -> bool:
+        return os.environ.get("EG_DEMO_SESSIONS") == "1"
+
     @app.post("/v1/sessions")
-    def open_session() -> JSONResponse:
+    def open_session(request: Request) -> JSONResponse:
+        # EG-02: no anonymous keyrings. Demo mode is opt-in; otherwise an operator
+        # session from the emailed-code login is required.
+        if not demo_sessions():
+            services = app.state.services
+            who = services.operators.resolve(request.headers.get("x-eg-operator", "")) if services else None
+            if who is None:
+                return _fail(401, "operator sign-in required")
         try:
             sid, session = app.state.store.create()
         except RuntimeError:
