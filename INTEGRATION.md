@@ -1,6 +1,6 @@
 # Adopt Encryptoglyph
 
-Encryptoglyph 0.2.0 exposes two surfaces that share one envelope: the in-process library, and the versioned HTTP sidecar (`/v1`, header `X-Encryptoglyph-Api: 1`). Keys created through the sidecar stay in process memory. Responses carry fingerprints, never key bytes. The assistant endpoint refuses plaintext and key fields.
+Encryptoglyph 0.3.0 exposes two surfaces that share one envelope: the in-process library, and the versioned HTTP sidecar (`/v1`, header `X-Encryptoglyph-Api: 1`). Keys created through the sidecar stay in process memory. Responses carry fingerprints, never key bytes. The assistant endpoint refuses plaintext and key fields.
 
 ## In process
 
@@ -24,7 +24,7 @@ const blob = encrypt(kr, ctx, "ada@example.com");
 if (Buffer.from(decrypt(kr, ctx, blob)).toString() !== "ada@example.com") throw new Error("round trip");
 ```
 
-Install with `npm install ./sdk/js`, `npm install ./sdk/js/godesk-encryptoglyph-0.2.0.tgz`, or `npm install github:GoDeskio/Encryptoglyph#<ref>`. No `wasm-pack` step.
+Install with `npm install ./sdk/js`, or `npm install @godesk/encryptoglyph --registry https://gitgoat.io/api/packages/Godeskadmin/npm/`. The persistent service API is `/v2` (docs/API-V2.md). No `wasm-pack` step.
 
 ## Sidecar
 

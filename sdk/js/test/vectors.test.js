@@ -89,10 +89,12 @@ test("blind index matches the shared vector", () => {
   assert.equal(Buffer.from(tag).toString("hex"), vectors.blind_index_hex);
 });
 
-test("packed tarball contains the same envelope.js", () => {
-  const packed = execFileSync("tar", ["-xOf", path.resolve(here, "../godesk-encryptoglyph-0.2.0.tgz"), "package/envelope.js"]);
-  const source = readFileSync(path.resolve(here, "../envelope.js"));
-  assert.equal(crypto.createHash("sha256").update(packed).digest("hex"), crypto.createHash("sha256").update(source).digest("hex"));
+test("npm pack ships envelope.js and the service client", () => {
+  // EG-05: the package is built from source at release time; no tarball lives in git.
+  const out = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: path.resolve(here, "..") }));
+  const files = out[0].files.map((f) => f.path);
+  for (const f of ["envelope.js", "index.js", "service.js", "package.json"]) assert.ok(files.includes(f), f);
+  assert.ok(!files.some((f) => f.endsWith(".tgz")));
 });
 
 test("bindings/ts ships the same envelope.js", () => {

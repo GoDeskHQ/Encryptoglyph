@@ -311,7 +311,7 @@ jobs:
         run: go test ./...
       - name: Node vectors and client
         working-directory: sdk/js
-        run: node --test test/
+        run: node --test test/*.test.js
 
   e2e:
     name: e2e

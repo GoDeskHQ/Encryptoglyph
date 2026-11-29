@@ -11,7 +11,8 @@ COPY api/eg_api /app/eg_api
 COPY console /app/console
 COPY VERSION /app/VERSION
 
-ENV BUILD_SHA=unknown \
+ARG BUILD_SHA=unknown
+ENV BUILD_SHA=${BUILD_SHA} \
     PYTHONDONTWRITEBYTECODE=1
 EXPOSE 8000
 

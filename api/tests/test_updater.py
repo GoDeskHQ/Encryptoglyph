@@ -17,8 +17,9 @@ def test_release_check_ignores_foreign_urls() -> None:
     report = check_release("0.2.0", fetch)
     assert report["update_available"] is True
     assert report["url"] is None
-    assert allowed_tarball("https://api.github.com/repos/GoDeskio/Encryptoglyph/tarball/v0.3.0")
-    assert not allowed_tarball("https://api.github.com/repos/GoDeskio/Encryptoglyph/tarball/v0.3.0/../../etc")
+    assert allowed_tarball("https://gitgoat.io/Godeskadmin/Encryptoglyph/archive/v0.3.0.tar.gz")
+    assert not allowed_tarball("https://gitgoat.io/Godeskadmin/Encryptoglyph/archive/v0.3.0/../../etc")
+    assert not allowed_tarball("https://api.github.com/repos/GoDeskio/Encryptoglyph/tarball/v0.3.0")
 
 
 def test_extract_rejects_parent_paths(tmp_path: Path) -> None:

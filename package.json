@@ -1,6 +1,6 @@
 {
   "name": "@godesk/encryptoglyph",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Encryptoglyph envelope encryption for Node.js. XChaCha20-Poly1305, HKDF-SHA256, and Argon2id, with no wasm-pack step.",
   "license": "Apache-2.0",
   "type": "module",
@@ -17,6 +17,10 @@
     "./client": {
       "import": "./sdk/js/encryptoglyph.js",
       "default": "./sdk/js/encryptoglyph.js"
+    },
+    "./service": {
+      "import": "./sdk/js/service.js",
+      "default": "./sdk/js/service.js"
     }
   },
   "files": [
@@ -24,6 +28,7 @@
     "sdk/js/index.d.ts",
     "sdk/js/envelope.js",
     "sdk/js/encryptoglyph.js",
+    "sdk/js/service.js",
     "sdk/js/README.md",
     "LICENSE",
     "NOTICE"

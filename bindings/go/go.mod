@@ -1,4 +1,4 @@
-module github.com/GoDeskio/Encryptoglyph/bindings/go
+module gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go
 
 go 1.22
 

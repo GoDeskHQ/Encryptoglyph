@@ -147,7 +147,7 @@ go test -count=1
 ```
 
 ```go
-import "github.com/GoDeskio/Encryptoglyph/bindings/go"
+import "gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go"
 
 kr, err := encryptoglyph.NewKeyring("k1", key)
 ctx := encryptoglyph.RecordContext{
@@ -158,7 +158,7 @@ blob, err := encryptoglyph.Encrypt(kr, ctx, []byte("ada@example.com"))
 plain, err := encryptoglyph.Decrypt(kr, ctx, blob, encryptoglyph.VersionLegacy)
 ```
 
-Module path: `github.com/GoDeskio/Encryptoglyph/bindings/go`.
+Module path: `gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go`.
 
 ### Python
 
@@ -215,7 +215,7 @@ Git installs use the repository root `package.json`, which points at the same fi
 npm install github:GoDeskio/Encryptoglyph#<ref>
 ```
 
-A packed tarball is `sdk/js/godesk-encryptoglyph-0.2.0.tgz`.
+Releases publish `@godesk/encryptoglyph` to the private GitGoat npm registry (`https://gitgoat.io/api/packages/Godeskadmin/npm/`).
 
 ```js
 import { Keyring, encrypt, decrypt } from "@godesk/encryptoglyph";

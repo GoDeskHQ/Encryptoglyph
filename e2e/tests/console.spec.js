@@ -75,7 +75,7 @@ test("console flows seal, navigate, and refuse secrets", async ({ page }) => {
 
   await page.getByRole("button", { name: "Overview", exact: true }).click();
   await page.getByRole("button", { name: "Check for updates" }).click();
-  await expect(page.getByTestId("update-status")).toContainText("0.2.0");
+  await expect(page.getByTestId("update-status")).toContainText("0.3.0");
   await page.screenshot({ path: path.join(shots, "desktop-1440.png"), fullPage: true });
 });
 

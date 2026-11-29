@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eg-crypto"
-version = "0.2.0"
+version = "0.3.0"
 description = "Encryptoglyph envelope cryptography. Wire-compatible with the Rust core."
 license = "Apache-2.0"
 requires-python = ">=3.12"

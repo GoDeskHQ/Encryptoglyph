@@ -160,4 +160,4 @@ def test_status_is_honest(client: TestClient) -> None:
     assert status["openbao"] == "not-connected"
     assert status["restic"] == "not-configured"
     assert status["aead"] == "XChaCha20-Poly1305"
-    assert status["version"] == "0.2.0"
+    assert status["version"] == "0.3.0"

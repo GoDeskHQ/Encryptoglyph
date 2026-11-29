@@ -1,6 +1,6 @@
 {
   "name": "@godesk/encryptoglyph",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Encryptoglyph envelope encryption for Node.js. XChaCha20-Poly1305, HKDF-SHA256, and Argon2id, with no wasm-pack step.",
   "license": "Apache-2.0",
   "type": "module",
@@ -21,22 +21,30 @@
     "./client": {
       "import": "./encryptoglyph.js",
       "default": "./encryptoglyph.js"
+    },
+    "./service": {
+      "import": "./service.js",
+      "default": "./service.js"
     }
   },
   "files": [
-    "index.js",
-    "index.d.ts",
-    "envelope.js",
+    "README.md",
     "encryptoglyph.js",
-    "README.md"
+    "envelope.js",
+    "index.d.ts",
+    "index.js",
+    "service.js"
   ],
   "scripts": {
-    "test": "node --test test/vectors.test.js",
+    "test": "node --test test/*.test.js",
     "pack": "npm pack"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/GoDeskio/Encryptoglyph.git",
+    "url": "git+https://gitgoat.io/Godeskadmin/Encryptoglyph.git",
     "directory": "sdk/js"
+  },
+  "publishConfig": {
+    "registry": "https://gitgoat.io/api/packages/Godeskadmin/npm/"
   }
 }

@@ -11,7 +11,7 @@ All three check `testvectors/envelope.json` (v1 AES-256-GCM, v2 XChaCha20-Poly13
 | Consumer | Package | Install |
 | --- | --- | --- |
 | Node.js >= 24 (Konektor, GitGoat portal, ittia API, Bloodlines, Pennington) | `@godesk/encryptoglyph` | `npm install github:GoDeskio/Encryptoglyph#<ref>` or `npm install ./sdk/js` or the tarball `sdk/js/godesk-encryptoglyph-0.2.0.tgz`. No `wasm-pack`. |
-| Go (RailYard, Portkyl, and any other Go service) | `github.com/GoDeskio/Encryptoglyph/bindings/go` | `go get github.com/GoDeskio/Encryptoglyph/bindings/go@<ref>` |
+| Go (RailYard, Portkyl, and any other Go service) | `gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go` | `go get gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go@<ref>` |
 | Python (WatchTower-Core, the sites, the API) | `eg-crypto` (`api/eg_crypto`) | `pip install` of the `api` directory. That install does not pull FastAPI. |
 
 Those three packages are in pull requests [#29](https://github.com/GoDeskio/Encryptoglyph/pull/29) (Node), [#30](https://github.com/GoDeskio/Encryptoglyph/pull/30) (Go), and [#31](https://github.com/GoDeskio/Encryptoglyph/pull/31) (Python). Until they are on `main`, install from those refs. Rust (`crates/encryptoglyph`) is already the source of truth on `main`.

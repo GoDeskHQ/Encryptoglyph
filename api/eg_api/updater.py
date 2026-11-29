@@ -1,22 +1,28 @@
-"""Version check and tarball fetch for GoDeskio/Encryptoglyph releases.
+"""Version check and tarball fetch for Encryptoglyph releases (EG-05).
 
-The updater talks only to the GitHub API for this repository. It refuses any
-other host, does not run downloaded code, and rejects archive members that
-leave the destination directory.
+GitGoat is the primary forge (GitHub is only a mirror), so the updater talks only to
+the GitGoat API for Godeskadmin/Encryptoglyph. GitGoat requires sign-in for its API,
+so a read-only token is read from ``EG_UPDATE_TOKEN_FILE`` when set. It refuses any
+other host, does not run downloaded code, and rejects archive members that leave the
+destination directory.
 """
 
 from __future__ import annotations
 
 import io
 import json
+import os
+import re
 import tarfile
 from collections.abc import Callable
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-REPO = "GoDeskio/Encryptoglyph"
-RELEASES = f"https://api.github.com/repos/{REPO}/releases/latest"
-_TARBALL_PREFIX = f"https://api.github.com/repos/{REPO}/tarball/"
+FORGE = "https://gitgoat.io"
+REPO = "Godeskadmin/Encryptoglyph"
+RELEASES = f"{FORGE}/api/v1/repos/{REPO}/releases/latest"
+_TARBALL_PREFIX = f"{FORGE}/{REPO}/archive/"
+_TARBALL_NAME = re.compile(r"^v\d+\.\d+\.\d+\.tar\.gz$")
 
 
 def parse_version(value: str) -> tuple[int, int, int]:
@@ -34,8 +40,7 @@ def read_version(path: Path) -> str:
 def allowed_tarball(url: str) -> bool:
     if not url.startswith(_TARBALL_PREFIX):
         return False
-    rest = url[len(_TARBALL_PREFIX) :]
-    return bool(rest) and ".." not in rest and "/" not in rest and " " not in rest
+    return bool(_TARBALL_NAME.fullmatch(url[len(_TARBALL_PREFIX) :]))
 
 
 def check_release(current: str, fetch: Callable[[str], tuple[int, dict]]) -> dict[str, object]:
@@ -68,18 +73,29 @@ def check_release(current: str, fetch: Callable[[str], tuple[int, dict]]) -> dic
     }
 
 
-def github_fetch(url: str, timeout: float = 5.0) -> tuple[int, dict]:
+def _headers() -> dict[str, str]:
+    headers = {"accept": "application/json", "user-agent": "encryptoglyph-updater"}
+    path = os.environ.get("EG_UPDATE_TOKEN_FILE", "")
+    if path and Path(path).is_file():
+        headers["authorization"] = "token " + Path(path).read_text().strip()
+    return headers
+
+
+def forge_fetch(url: str, timeout: float = 5.0) -> tuple[int, dict]:
     if url != RELEASES and not allowed_tarball(url):
         raise ValueError("refusing url")
-    request = Request(url, headers={"accept": "application/vnd.github+json", "user-agent": "encryptoglyph-updater"})
+    request = Request(url, headers=_headers())
     with urlopen(request, timeout=timeout) as response:
         return response.status, json.loads(response.read().decode())
+
+
+github_fetch = forge_fetch  # backward-compatible name
 
 
 def download_tarball(url: str, timeout: float = 20.0) -> bytes:
     if not allowed_tarball(url):
         raise ValueError("refusing url")
-    request = Request(url, headers={"user-agent": "encryptoglyph-updater", "accept": "application/vnd.github+json"})
+    request = Request(url, headers=_headers())
     with urlopen(request, timeout=timeout) as response:
         blob = response.read()
     if blob[:2] != b"\x1f\x8b":

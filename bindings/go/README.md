@@ -14,14 +14,14 @@ Primitives, all from `golang.org/x/crypto` or the Go standard library:
 ## Install
 
 ```bash
-go get github.com/GoDeskio/Encryptoglyph/bindings/go@<commit>
+go get gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go@<commit>
 ```
 
 Until that commit is the version you depend on, a replace directive points at a checkout:
 
 ```
-require github.com/GoDeskio/Encryptoglyph/bindings/go v0.0.0
-replace github.com/GoDeskio/Encryptoglyph/bindings/go => ../Encryptoglyph/bindings/go
+require gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go v0.0.0
+replace gitgoat.io/Godeskadmin/Encryptoglyph/bindings/go => ../Encryptoglyph/bindings/go
 ```
 
 ## Seal a credential

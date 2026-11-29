@@ -12,10 +12,10 @@ From a checkout of this repository:
 npm install ./sdk/js
 ```
 
-The packed tarball in this directory installs the same files:
+From the private GitGoat npm registry (EG-05):
 
 ```bash
-npm install ./sdk/js/godesk-encryptoglyph-0.2.0.tgz
+npm install @godesk/encryptoglyph --registry https://gitgoat.io/api/packages/Godeskadmin/npm/   # private GitGoat registry (token)
 ```
 
 From git, after this package is on the ref you name:
@@ -75,3 +75,15 @@ node --test sdk/js/test/vectors.test.js
 ```
 
 The tests check `testvectors/envelope.json` (v1, v2, v3, and the blind index) and the draft HChaCha20 vector.
+
+## Service client (`/v2`, EG-05)
+
+```js
+import { ServiceClient } from "@godesk/encryptoglyph/service";
+const eg = new ServiceClient(process.env.EG_URL, { tokenFile: "/run/secrets/eg-token" });
+const dk = await eg.datakey("gitgoat/tokens", { table: "forge_tokens" });   // { dek, wrappedDek, kid }
+const dek = await eg.decryptDatakey("gitgoat/tokens", dk.wrappedDek, { table: "forge_tokens" });
+```
+
+DEKs are cached in memory for 300 s by default so a short Encryptoglyph outage does not
+take the app down.
