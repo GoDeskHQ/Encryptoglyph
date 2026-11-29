@@ -1,133 +1,15 @@
+# GitHub is a mirror. Releases run on gitgoat.io from .forgejo/workflows/release.yml.
 name: release
-
-# EG-05: a v* tag builds, pushes and signs the eg-api image in the GitGoat registry and
-# publishes the SDKs to the private GitGoat package registries. GitGoat is primary; the
-# GitHub mirror has none of these secrets, so its jobs stop at the version check.
 on:
   push:
     tags: ["v*"]
-
+  workflow_dispatch:
 permissions:
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
-env:
-  REGISTRY: gitgoat.io
-  IMAGE: gitgoat.io/godeskadmin/encryptoglyph-api
-  PKG_BASE: https://gitgoat.io/api/packages/Godeskadmin
-
 jobs:
-  version:
-    name: tag matches VERSION
+  gitgoat-primary:
+    name: Releases run on gitgoat.io
+    if: false
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      publish: ${{ steps.gate.outputs.publish }}
     steps:
-      - uses: actions/checkout@v5
-
-      - name: Tag matches VERSION and package manifests
-        run: |
-          set -euo pipefail
-          tag="${GITHUB_REF_NAME#v}"
-          test "$tag" = "$(tr -d '[:space:]' < VERSION)"
-          grep -q "\"version\": \"$tag\"" sdk/js/package.json
-          grep -q "^version = \"$tag\"" api/pyproject.toml
-
-      - name: Publishing secrets present (GitGoat only)
-        id: gate
-        env:
-          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
-        run: |
-          if [ -n "$REGISTRY_TOKEN" ]; then echo "publish=true" >> "$GITHUB_OUTPUT"; else echo "publish=false" >> "$GITHUB_OUTPUT"; fi
-
-  image:
-    name: image (build, push, sign)
-    needs: version
-    if: needs.version.outputs.publish == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
-      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
-      COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
-      COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Build
-        run: |
-          set -euo pipefail
-          ver="${GITHUB_REF_NAME#v}"
-          docker build --pull --build-arg BUILD_SHA="$GITHUB_SHA" \
-            --label org.opencontainers.image.version="$ver" \
-            --label org.opencontainers.image.revision="$GITHUB_SHA" \
-            --label org.opencontainers.image.source=https://gitgoat.io/Godeskadmin/Encryptoglyph \
-            -t "$IMAGE:$ver" -t "$IMAGE:sha-${GITHUB_SHA::12}" -f api/Dockerfile .
-
-      - name: Exposure probe on the release image
-        run: bash scripts/assert-exposure.sh
-
-      - name: Push
-        run: |
-          set -euo pipefail
-          ver="${GITHUB_REF_NAME#v}"
-          echo "$REGISTRY_TOKEN" | docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin
-          docker push "$IMAGE:$ver"
-          docker push "$IMAGE:sha-${GITHUB_SHA::12}"
-          digest="$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:$ver")"
-          echo "DIGEST=$digest" >> "$GITHUB_ENV"
-          echo "pushed $digest"
-
-      - name: Sign (cosign, key in repo secrets; public key deploy/cosign.pub)
-        run: |
-          set -euo pipefail
-          curl -fsSL -o "$RUNNER_TEMP/cosign" https://github.com/sigstore/cosign/releases/download/v2.6.1/cosign-linux-amd64
-          chmod +x "$RUNNER_TEMP/cosign"
-          "$RUNNER_TEMP/cosign" sign --yes --tlog-upload=false --key env://COSIGN_PRIVATE_KEY "$DIGEST"
-          "$RUNNER_TEMP/cosign" verify --insecure-ignore-tlog=true --key deploy/cosign.pub "$DIGEST" >/dev/null
-          echo "signed and verified $DIGEST"
-
-      - name: Logout
-        if: always()
-        run: docker logout "$REGISTRY" || true
-
-  packages:
-    name: SDK packages (npm, PyPI)
-    needs: version
-    if: needs.version.outputs.publish == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
-      REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-
-      - name: npm @godesk/encryptoglyph
-        working-directory: sdk/js
-        run: |
-          set -euo pipefail
-          npm config set "//gitgoat.io/api/packages/Godeskadmin/npm/:_authToken" "$REGISTRY_TOKEN" --location=project
-          npm publish --registry "$PKG_BASE/npm/"
-
-      # Host-mode runner: never leave the registry token in the workdir, even on failure.
-      - name: Remove npm auth
-        if: always()
-        run: rm -f sdk/js/.npmrc
-
-      - name: PyPI eg-crypto
-        run: |
-          set -euo pipefail
-          export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"
-          command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
-          uv build --out-dir "$RUNNER_TEMP/dist" api
-          # Credentials via env, not argv (visible in ps on a host-mode runner).
-          TWINE_USERNAME="$REGISTRY_USER" TWINE_PASSWORD="$REGISTRY_TOKEN" \
-            uvx twine upload --non-interactive --repository-url "$PKG_BASE/pypi" "$RUNNER_TEMP"/dist/*
+      - run: echo "Releases run on gitgoat.io"
