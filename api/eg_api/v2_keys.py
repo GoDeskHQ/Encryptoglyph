@@ -298,6 +298,25 @@ def router(get_services, principal_of, operator_of) -> APIRouter:
                     "ciphertext_b64": _b64e(encrypt(ring, ctx, plain)), "rewrapped": True}
         return guarded(request, "rewrap", body.key_id, run)
 
+    # -- audit (EG-08): operators read the chain; anyone authenticated reads the head ----
+    @api.get("/audit")
+    def audit_rows(request: Request, after: int = 0, limit: int = 500):
+        services = get_services()
+        if services is None or services.chain is None:
+            return _fail(503, "key store not configured")
+        if operator_of(request) is None:
+            return _fail(401, "operator sign-in required")
+        return JSONResponse({"head": services.chain.head(), "rows": services.chain.rows(after, limit)})
+
+    @api.get("/audit/head")
+    def audit_head(request: Request):
+        services = get_services()
+        if services is None or services.chain is None:
+            return _fail(503, "key store not configured")
+        if principal_of(request) is None and operator_of(request) is None:
+            return _fail(401, "credentials required")
+        return JSONResponse(services.chain.head())
+
     @api.post("/rewrap/batch")
     def rewrap_batch(request: Request, body: RewrapBatch):
         """EG-07: re-seal up to 100 blobs per call for an app's background re-wrap job.

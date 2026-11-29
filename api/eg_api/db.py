@@ -48,6 +48,17 @@ SCHEMA = [
         result TEXT NOT NULL,
         request_id TEXT
     )""",
+    """CREATE TABLE IF NOT EXISTS eg_audit_chain (
+        seq INTEGER PRIMARY KEY,
+        at_unix DOUBLE PRECISION NOT NULL,
+        actor TEXT NOT NULL,
+        op TEXT NOT NULL,
+        key_id TEXT,
+        result TEXT NOT NULL,
+        request_id TEXT,
+        prev TEXT NOT NULL,
+        mac TEXT NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS eg_principals (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL UNIQUE,

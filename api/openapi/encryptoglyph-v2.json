@@ -508,6 +508,76 @@
         "summary": "Disable Principal"
       }
     },
+    "/v2/audit": {
+      "get": {
+        "operationId": "audit_rows_v2_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "After",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Audit Rows",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/audit/head": {
+      "get": {
+        "operationId": "audit_head_v2_audit_head_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Audit Head",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
     "/v2/datakey": {
       "post": {
         "operationId": "new_datakey_v2_datakey_post",

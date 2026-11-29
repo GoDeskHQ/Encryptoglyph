@@ -8,6 +8,7 @@
     python -m eg_api.admin rotate-due          # server timer, e.g. daily
     python -m eg_api.admin shred-version portkyl/seal 1
     python -m eg_api.admin rewrap-kek          # after rotating the OpenBao transit key
+    python -m eg_api.admin audit-export > audit.jsonl   # then: python -m eg_api.audit verify audit.jsonl
     python -m eg_api.admin health
 
 ``issue-principal`` prints the service token once, on stdout only. Pipe it straight into
@@ -45,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("shred-version")
     p.add_argument("key_id")
     p.add_argument("version", type=int)
+    sub.add_parser("audit-export")
     sub.add_parser("health")
     args = parser.parse_args(argv)
 
@@ -82,6 +84,12 @@ def main(argv: list[str] | None = None) -> int:
         receipt = services.keys.shred_version(args.key_id, args.version)
         services.audit("cli", "keys:shred", args.key_id, f"v{args.version}")
         print(json.dumps(receipt))
+    elif args.cmd == "audit-export":
+        after = 0
+        while rows := services.chain.rows(after, 5000):
+            for r in rows:
+                print(json.dumps(r, sort_keys=True))
+            after = rows[-1]["seq"]
     elif args.cmd == "health":
         print(json.dumps({"db": services.db.ping(), "kek": services.kek.health()}))
     return 0

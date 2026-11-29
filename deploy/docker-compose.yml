@@ -60,12 +60,14 @@ services:
       EG_SMTP_PORT: ${EG_SMTP_PORT:-587}
       EG_SMTP_USER: ${EG_SMTP_USER:-}
       EG_SMTP_PASSWORD_FILE: /run/secrets/smtp-password
+      EG_AUDIT_HMAC_KEY_FILE: /run/secrets/audit-hmac-key
       EG_MAIL_FROM: ${EG_MAIL_FROM:-Encryptoglyph <donotreply@godesk.io>}
     secrets:
       - database-url
       - openbao-role-id
       - openbao-secret-id
       - smtp-password
+      - audit-hmac-key
     read_only: true
     tmpfs:
       - /tmp
@@ -106,12 +108,14 @@ services:
       EG_SMTP_PORT: ${EG_SMTP_PORT:-587}
       EG_SMTP_USER: ${EG_SMTP_USER:-}
       EG_SMTP_PASSWORD_FILE: /run/secrets/smtp-password
+      EG_AUDIT_HMAC_KEY_FILE: /run/secrets/audit-hmac-key
       EG_MAIL_FROM: ${EG_MAIL_FROM:-Encryptoglyph <donotreply@godesk.io>}
     secrets:
       - database-url
       - openbao-role-id
       - openbao-secret-id
       - smtp-password
+      - audit-hmac-key
     read_only: true
     tmpfs:
       - /tmp
@@ -153,6 +157,8 @@ secrets:
     file: ${EG_SECRETS_DIR:-./secrets}/openbao-secret-id
   smtp-password:
     file: ${EG_SECRETS_DIR:-./secrets}/smtp-password
+  audit-hmac-key:
+    file: ${EG_SECRETS_DIR:-./secrets}/audit-hmac-key
 
 networks:
   internal:

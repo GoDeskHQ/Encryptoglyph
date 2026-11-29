@@ -50,3 +50,11 @@ down. Only new keys and cold starts need both up.
 - **Retire.** After a full pass, `POST /v2/keys/{app}/{name}/min-version`. Older versions are refused with 409.
 - **Crypto-shred.** Operator-only `POST /v2/keys/{app}/{name}/versions/{n}/shred` (or `admin shred-version`) destroys a retired version's wrapped root and returns a receipt (`kid`, `fingerprint`, `shredded_unix`, `receipt_sha256`). Keep receipts with the change record. The current version and versions at or above `min_version` cannot be shredded.
 - **KEK rotation.** Rotate the OpenBao transit key, then `admin rewrap-kek`. Only the stored version roots are re-wrapped (OpenBao `rewrap`, no plaintext leaves OpenBao); app blobs are untouched.
+
+## Audit log (EG-08)
+
+Every key operation appends to `eg_audit_chain` (seq, time, actor, op, key id, result, request id; never plaintext). Each row's HMAC-SHA256 (key file `EG_AUDIT_HMAC_KEY_FILE`, compose secret `audit-hmac-key`) covers the previous row's MAC.
+
+- `GET /v2/audit?after=<seq>&limit=<n>`: operators only. `GET /v2/audit/head`: any authenticated caller; anchor `{seq, mac}` periodically into WatchTower-Core (and alert if `keyed` is false).
+- Offline: `python -m eg_api.admin audit-export > audit.jsonl`, then `python -m eg_api.audit verify audit.jsonl` with the same key file. Exit 1 on any edit, gap, reorder or wrong key.
+- Shred, disable, KEK rewrap and principal issue/disable also log an `encryptoglyph.alert` WARNING line for Loki.

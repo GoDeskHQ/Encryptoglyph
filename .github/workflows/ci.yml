@@ -139,7 +139,7 @@ jobs:
         run: |
           cp deploy/.env.example deploy/.env
           mkdir -p deploy/secrets
-          for f in postgres-password database-url openbao-role-id openbao-secret-id smtp-password; do
+          for f in postgres-password database-url openbao-role-id openbao-secret-id smtp-password audit-hmac-key; do
             : > "deploy/secrets/$f"
           done
           docker compose -f deploy/docker-compose.yml config -q
