@@ -1,6 +1,28 @@
 {
   "components": {
     "schemas": {
+      "BatchItem": {
+        "properties": {
+          "ciphertext_b64": {
+            "title": "Ciphertext B64",
+            "type": "string"
+          },
+          "context": {
+            "$ref": "#/components/schemas/Context",
+            "default": {
+              "field": "",
+              "record_id": "-",
+              "schema_version": 1,
+              "table": "default"
+            }
+          }
+        },
+        "required": [
+          "ciphertext_b64"
+        ],
+        "title": "BatchItem",
+        "type": "object"
+      },
       "CiphertextRequest": {
         "properties": {
           "ciphertext_b64": {
@@ -204,6 +226,29 @@
           "min_version"
         ],
         "title": "MinVersion",
+        "type": "object"
+      },
+      "RewrapBatch": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchItem"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_id",
+          "items"
+        ],
+        "title": "RewrapBatch",
         "type": "object"
       },
       "Rewrapped": {
@@ -856,6 +901,65 @@
         ]
       }
     },
+    "/v2/keys/{app}/{name}/versions/{version}/shred": {
+      "post": {
+        "description": "EG-07: operator-only crypto-shred of a retired version, with a receipt.",
+        "operationId": "shred_version_v2_keys__app___name__versions__version__shred_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "title": "App",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Shred Version",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
     "/v2/operator/login": {
       "post": {
         "operationId": "operator_login_v2_operator_login_post",
@@ -985,6 +1089,46 @@
           }
         },
         "summary": "Rewrap Blob",
+        "tags": [
+          "keys"
+        ]
+      }
+    },
+    "/v2/rewrap/batch": {
+      "post": {
+        "description": "EG-07: re-seal up to 100 blobs per call for an app's background re-wrap job.\n\nEach item succeeds or fails on its own; no plaintext is returned.",
+        "operationId": "rewrap_batch_v2_rewrap_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewrapBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rewrap Batch",
         "tags": [
           "keys"
         ]

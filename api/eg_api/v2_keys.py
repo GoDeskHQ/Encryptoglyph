@@ -25,7 +25,8 @@ from .v2 import _fail, request_id
 
 _ID = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 MAX_PLAINTEXT = 64 * 1024
-OPERATOR_OPS = {"keys:create", "keys:read", "keys:rotate", "keys:disable"}
+OPERATOR_OPS = {"keys:create", "keys:read", "keys:rotate", "keys:disable", "keys:shred"}
+MAX_BATCH = 100
 
 
 class Context(BaseModel):
@@ -69,6 +70,16 @@ class CiphertextRequest(BaseModel):
     key_id: str
     ciphertext_b64: str
     context: Context = Context()
+
+
+class BatchItem(BaseModel):
+    ciphertext_b64: str
+    context: Context = Context()
+
+
+class RewrapBatch(BaseModel):
+    key_id: str
+    items: list[BatchItem] = Field(..., min_length=1, max_length=MAX_BATCH)
 
 
 class DataKey(BaseModel):
@@ -286,5 +297,47 @@ def router(get_services, principal_of, operator_of) -> APIRouter:
             return {"key_id": body.key_id, "kid": ring.current,
                     "ciphertext_b64": _b64e(encrypt(ring, ctx, plain)), "rewrapped": True}
         return guarded(request, "rewrap", body.key_id, run)
+
+    @api.post("/rewrap/batch")
+    def rewrap_batch(request: Request, body: RewrapBatch):
+        """EG-07: re-seal up to 100 blobs per call for an app's background re-wrap job.
+
+        Each item succeeds or fails on its own; no plaintext is returned.
+        """
+        def run(s):
+            results = []
+            for item in body.items:
+                blob = _b64d(item.ciphertext_b64, MAX_PLAINTEXT + 512)
+                if blob is None:
+                    results.append({"ok": False, "error": "ciphertext_b64 must be base64"})
+                    continue
+                try:
+                    ctx = ctx_for(s.keys, body.key_id, item.context)
+                    _info, ring, plain = open_blob(s.keys, body.key_id, ctx, blob)
+                except KeyVersionRetired:
+                    results.append({"ok": False, "error": "retired key version"})
+                    continue
+                except (DecryptError, ValueError, KeyNotFound):
+                    results.append({"ok": False, "error": "decryption failed"})
+                    continue
+                if needs_rewrap(ring, blob):
+                    results.append({"ok": True, "rewrapped": True, "kid": ring.current,
+                                    "ciphertext_b64": _b64e(encrypt(ring, ctx, plain))})
+                else:
+                    results.append({"ok": True, "rewrapped": False, "kid": ring.current,
+                                    "ciphertext_b64": item.ciphertext_b64})
+            done = sum(1 for r in results if r.get("rewrapped"))
+            return {"key_id": body.key_id, "rewrapped": done,
+                    "failed": sum(1 for r in results if not r["ok"]), "results": results}
+        return guarded(request, "rewrap", body.key_id, run)
+
+    @api.post("/keys/{app}/{name}/versions/{version}/shred")
+    def shred_version(request: Request, app: str, name: str, version: int):
+        """EG-07: operator-only crypto-shred of a retired version, with a receipt."""
+        key_id = f"{app}/{name}"
+        if operator_of(request) is None:
+            return _fail(401, "operator sign-in required")
+        return guarded(request, "keys:shred", key_id,
+                       lambda s: JSONResponse(s.keys.shred_version(key_id, version)))
 
     return api

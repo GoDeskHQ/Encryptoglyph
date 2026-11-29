@@ -11,6 +11,8 @@ a short KEK outage does not stop decrypts; a restart re-unwraps from the databas
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import secrets
@@ -134,6 +136,8 @@ class KeyStore:
             raise ValueError("key_id must look like app/name (lowercase)")
         if not TENANT.fullmatch(tenant) or not TENANT.fullmatch(purpose):
             raise ValueError("invalid tenant or purpose")
+        if rotation_days is None and os.environ.get("EG_DEFAULT_ROTATION_DAYS"):
+            rotation_days = int(os.environ["EG_DEFAULT_ROTATION_DAYS"])
         if rotation_days is not None and not 1 <= rotation_days <= 3650:
             raise ValueError("rotation_days must be 1..3650")
         app = key_id.split("/", 1)[0]
@@ -210,6 +214,79 @@ class KeyStore:
                     self._cache.pop(cached, None)
         return self._row(key_id)
 
+    # -- scheduled rotation and crypto-shred (EG-07) -----------------------------------
+    def due_for_rotation(self, now: float | None = None) -> list[str]:
+        """Enabled keys whose rotation_days schedule has passed."""
+        now = time.time() if now is None else now
+        due = []
+        for (key_id,) in self.db.all("SELECT key_id FROM eg_keys WHERE state = 'enabled' ORDER BY key_id"):
+            info = self._row(key_id)
+            if info.rotation_days:
+                base = info.rotated_unix or info.created_unix
+                if base + info.rotation_days * 86400 <= now:
+                    due.append(key_id)
+        return due
+
+    def rotate_due(self, now: float | None = None) -> list[dict[str, object]]:
+        """Rotate every overdue key. Run from a server timer (``eg_api.admin rotate-due``)."""
+        out = []
+        for key_id in self.due_for_rotation(now):
+            info = self.rotate(key_id)
+            out.append({"key_id": key_id, "current_version": info.current_version})
+        return out
+
+    def shred_version(self, key_id: str, version: int) -> dict[str, object]:
+        """Destroy a retired version's wrapped root. Blobs under it can never be opened again.
+
+        Only versions below ``min_version`` (already retired after a full rewrap pass) can be
+        shredded. Returns a receipt: what was destroyed, its fingerprint, when, and a digest.
+        """
+        info = self._row(key_id)
+        if not 1 <= version < info.min_version:
+            raise ValueError("only versions below min_version can be shredded; rewrap and raise min_version first")
+        row = self.db.one(
+            "SELECT kid, fingerprint, state FROM eg_key_versions WHERE key_id = ? AND version = ?",
+            (key_id, version),
+        )
+        if row is None:
+            raise KeyNotFound(f"{key_id} v{version}")
+        kid, fp, state = row
+        if state == "shredded":
+            raise ValueError("version already shredded")
+        now = time.time()
+        self.db.execute(
+            "UPDATE eg_key_versions SET wrapped = '', state = 'shredded' WHERE key_id = ? AND version = ?",
+            (key_id, version),
+        )
+        with self._lock:
+            self._cache.pop((key_id, version), None)
+        receipt = {"key_id": key_id, "version": version, "kid": kid, "fingerprint": fp,
+                   "kek_provider": info.kek_provider, "shredded_unix": now}
+        receipt["receipt_sha256"] = hashlib.sha256(
+            json.dumps(receipt, sort_keys=True).encode()).hexdigest()
+        return receipt
+
+    def rewrap_kek(self) -> int:
+        """After rotating the KEK (e.g. OpenBao ``transit/keys/<ref>/rotate``), re-wrap every
+        live version root under the newest KEK version. Roots never change, so app blobs
+        need no rewrap. Returns how many rows were updated."""
+        moved = 0
+        rows = self.db.all(
+            "SELECT v.key_id, v.version, v.wrapped, k.kek_ref FROM eg_key_versions v "
+            "JOIN eg_keys k ON k.key_id = v.key_id WHERE v.wrapped <> '' ORDER BY v.key_id, v.version"
+        )
+        for key_id, version, wrapped, ref in rows:
+            aad = _aad(key_id, version)
+            rewrap = getattr(self.kek, "rewrap", None)
+            fresh = rewrap(ref, wrapped, aad) if rewrap else self.kek.wrap(ref, self.kek.unwrap(ref, wrapped, aad), aad)
+            if fresh != wrapped:
+                self.db.execute(
+                    "UPDATE eg_key_versions SET wrapped = ? WHERE key_id = ? AND version = ?",
+                    (fresh, key_id, version),
+                )
+                moved += 1
+        return moved
+
     # -- key material ----------------------------------------------------------------
     def _put(self, key_id: str, version: int, root: bytes) -> None:
         if self.cache_ttl > 0:
@@ -227,6 +304,8 @@ class KeyStore:
         )
         if row is None:
             raise KeyNotFound(f"{info.key_id} v{version}")
+        if not row[0]:
+            raise KeyVersionRetired(f"{info.key_id} v{version} was shredded")
         root = self.kek.unwrap(info.kek_ref, row[0], _aad(info.key_id, version))
         self._put(info.key_id, version, root)
         return root

@@ -41,3 +41,12 @@ down. Only new keys and cold starts need both up.
   unless `EG_DEMO_SESSIONS=1` (tests and local demos only).
 * Bootstrap without mail: `docker compose exec eg-api python -m eg_api.admin
   issue-principal portkyl --prefix portkyl/` prints the token once.
+
+## Rotation, re-wrap and crypto-shred (EG-07)
+
+- **Schedule.** `rotation_days` per key (set `EG_DEFAULT_ROTATION_DAYS` for new keys; the audit plan is 90 for data keys, 365 for KEK-style keys). `GET /v2/keys` reports `rotation_overdue`.
+- **Rotate on a server timer.** `python -m eg_api.admin rotate-due` rotates every overdue enabled key (daily systemd timer on the host, not an agent).
+- **App re-wrap pass.** Apps walk their own tables and call `POST /v2/rewrap/batch` (up to 100 blobs, each with its record context). No plaintext comes back; items fail independently.
+- **Retire.** After a full pass, `POST /v2/keys/{app}/{name}/min-version`. Older versions are refused with 409.
+- **Crypto-shred.** Operator-only `POST /v2/keys/{app}/{name}/versions/{n}/shred` (or `admin shred-version`) destroys a retired version's wrapped root and returns a receipt (`kid`, `fingerprint`, `shredded_unix`, `receipt_sha256`). Keep receipts with the change record. The current version and versions at or above `min_version` cannot be shredded.
+- **KEK rotation.** Rotate the OpenBao transit key, then `admin rewrap-kek`. Only the stored version roots are re-wrapped (OpenBao `rewrap`, no plaintext leaves OpenBao); app blobs are untouched.
