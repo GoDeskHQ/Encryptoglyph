@@ -116,7 +116,11 @@ jobs:
           set -euo pipefail
           npm config set "//gitgoat.io/api/packages/Godeskadmin/npm/:_authToken" "$REGISTRY_TOKEN" --location=project
           npm publish --registry "$PKG_BASE/npm/"
-          rm -f .npmrc
+
+      # Host-mode runner: never leave the registry token in the workdir, even on failure.
+      - name: Remove npm auth
+        if: always()
+        run: rm -f sdk/js/.npmrc
 
       - name: PyPI eg-crypto
         run: |
@@ -124,5 +128,6 @@ jobs:
           export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"
           command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
           uv build --out-dir "$RUNNER_TEMP/dist" api
-          uvx twine upload --non-interactive --repository-url "$PKG_BASE/pypi" \
-            -u "$REGISTRY_USER" -p "$REGISTRY_TOKEN" "$RUNNER_TEMP"/dist/*
+          # Credentials via env, not argv (visible in ps on a host-mode runner).
+          TWINE_USERNAME="$REGISTRY_USER" TWINE_PASSWORD="$REGISTRY_TOKEN" \
+            uvx twine upload --non-interactive --repository-url "$PKG_BASE/pypi" "$RUNNER_TEMP"/dist/*
