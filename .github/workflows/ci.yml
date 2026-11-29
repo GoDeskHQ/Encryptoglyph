@@ -350,6 +350,11 @@ jobs:
     name: deps-audit
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The VPS runner executes jobs in the act Ubuntu image, where ~/.cache can
+    # be writable by another user; platformdirs/pip-audit then raises
+    # PermissionError. Keep caches in RUNNER_TEMP.
+    env:
+      XDG_CACHE_HOME: ${{ runner.temp }}/xdg-cache
     steps:
       - uses: actions/checkout@v5
       # EG-11: dependency scanning. pip-audit and npm audit block; govulncheck reports
@@ -358,10 +363,11 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"
+          mkdir -p "$XDG_CACHE_HOME"
           command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
           uv venv --seed --python 3.12 "$RUNNER_TEMP/audit"
           "$RUNNER_TEMP/audit/bin/pip" install -q pip-audit
-          "$RUNNER_TEMP/audit/bin/pip-audit" -r api/requirements.txt
+          "$RUNNER_TEMP/audit/bin/pip-audit" --cache-dir "$RUNNER_TEMP/pip-audit-cache" -r api/requirements.txt
       # The host runner has no node/npm on PATH (exit 127 after pip-audit, EG-06).
       - uses: actions/setup-node@v4
         with:
