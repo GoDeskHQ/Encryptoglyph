@@ -25,6 +25,7 @@
       <button type="button" data-nav="inventory">Inventory</button>
       <button type="button" data-nav="custody">Custody</button>
       <button type="button" data-nav="tokens">Tokens</button>
+      <button type="button" data-nav="operator">Operator</button>
       <button type="button" data-nav="agent">Agent</button>
       <button type="button" data-nav="adopt">Adopt</button>
     </nav>
@@ -221,6 +222,49 @@
         </label>
       </form>
       <div id="token-list" class="stack" data-testid="token-list"></div>
+    </section>
+
+    <section data-view-panel="operator" id="view-operator" hidden>
+      <header class="section-head">
+        <h1>Operator</h1>
+        <p>The persistent service: named keys per app, rotation, the audit chain and app credentials. Sign in with the 6-digit code we email you. Authenticator apps are never used.</p>
+      </header>
+      <form class="glass form" id="op-login-form" data-testid="op-login">
+        <h2>Sign in</h2>
+        <label>Operator email <input id="op-email" type="email" autocomplete="email" required></label>
+        <div class="row"><button class="btn primary" type="submit" id="op-send">Email me a code</button></div>
+        <label>6-digit code <input id="op-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+        <div class="row"><button class="btn" type="button" id="op-verify">Sign in</button></div>
+        <p id="op-login-status" role="status" data-testid="op-login-status"></p>
+      </form>
+      <div id="op-panels" hidden>
+        <div class="row">
+          <p id="op-who" data-testid="op-who"></p>
+          <button class="btn" type="button" id="op-refresh">Refresh</button>
+          <button class="btn" type="button" id="op-logout">Sign out</button>
+        </div>
+        <article class="glass">
+          <h2>Keys by app</h2>
+          <p>Each app sees only its own namespace. Rotation due dates come from each key's schedule.</p>
+          <div id="op-keys" class="stack" data-testid="op-keys"></div>
+          <p id="op-keys-status" role="status" data-testid="op-keys-status"></p>
+        </article>
+        <article class="glass">
+          <h2>App credentials</h2>
+          <form class="form" id="op-issue-form">
+            <label>App name <input id="op-app" pattern="[a-z0-9][a-z0-9-]{0,31}" required autocomplete="off"></label>
+            <label>Key prefix <input id="op-prefix" placeholder="app/" required autocomplete="off"></label>
+            <div class="row"><button class="btn primary" type="submit">Issue credential</button></div>
+          </form>
+          <p id="op-token" data-testid="op-token" role="status"></p>
+          <div id="op-principals" class="stack" data-testid="op-principals"></div>
+        </article>
+        <article class="glass">
+          <h2>Audit chain</h2>
+          <p id="op-audit-head" data-testid="op-audit-head"></p>
+          <div id="op-audit" class="stack" data-testid="op-audit"></div>
+        </article>
+      </div>
     </section>
 
     <section data-view-panel="adopt" id="view-adopt" hidden>

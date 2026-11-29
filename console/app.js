@@ -77,6 +77,7 @@ function show(view) {
   if (view === "keys") refreshKeys();
   if (view === "inventory") refreshInventory().catch(inventoryError);
   if (view === "custody") refreshCustody();
+  if (view === "operator" && opSession) refreshOperator();
 }
 
 function contextBody(extra) {
@@ -417,6 +418,150 @@ $("agent-form").addEventListener("submit", (event) => {
   event.preventDefault();
   runAgent($("agent-input").value).catch((error) => addBubble(error.message, "agent"));
 });
+
+// ---- Operator (EG-15): persistent /v2 service, emailed-code sign-in only ----------
+const opKey = "eg.operator";
+let opSession = sessionStorage.getItem(opKey) || "";
+
+async function opApi(path, body) {
+  const headers = { "x-eg-operator": opSession };
+  const options = { headers };
+  if (body !== undefined) {
+    headers["content-type"] = "application/json";
+    options.method = "POST";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401 && path !== "/v2/operator/verify") {
+    opSession = "";
+    sessionStorage.removeItem(opKey);
+    opShow();
+  }
+  if (!response.ok) {
+    const error = new Error(data.error || "request failed");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function when(unix) {
+  return unix ? new Date(unix * 1000).toLocaleString() : "never";
+}
+
+function opShow() {
+  $("op-login-form").hidden = Boolean(opSession);
+  $("op-panels").hidden = !opSession;
+}
+
+async function refreshOperator() {
+  opShow();
+  if (!opSession) return;
+  try {
+    const [keys, principals, audit] = await Promise.all([
+      opApi("/v2/keys"), opApi("/v2/admin/principals"), opApi("/v2/audit?limit=200"),
+    ]);
+    const byApp = {};
+    keys.keys.forEach((k) => { (byApp[k.app] ||= []).push(k); });
+    const keyList = $("op-keys");
+    keyList.replaceChildren();
+    if (!keys.keys.length) keyList.append(el("p", "No keys yet. Apps create their own on first use."));
+    Object.keys(byApp).sort().forEach((app) => {
+      const group = el("div", undefined, "glass");
+      group.append(el("h3", app));
+      byApp[app].forEach((k) => {
+        const row = el("div", undefined, "row");
+        const due = k.rotation_due_unix ? `rotate by ${when(k.rotation_due_unix)}` : "no schedule";
+        const flag = k.rotation_overdue ? " - OVERDUE" : "";
+        row.append(el("span", `${k.key_id} v${k.current_version} (min v${k.min_version}, ${k.state}) ${due}${flag}`));
+        const rotate = el("button", "Rotate", "btn");
+        rotate.type = "button";
+        rotate.addEventListener("click", async () => {
+          try {
+            const info = await opApi(`/v2/keys/${k.key_id}/rotate`, {});
+            $("op-keys-status").textContent = `Rotated ${k.key_id} to v${info.current_version}.`;
+            refreshOperator();
+          } catch (error) { $("op-keys-status").textContent = error.message; }
+        });
+        row.append(rotate);
+        group.append(row);
+      });
+      keyList.append(group);
+    });
+    const plist = $("op-principals");
+    plist.replaceChildren();
+    principals.principals.forEach((p) => {
+      const row = el("div", undefined, "row");
+      row.append(el("span", `${p.name} [${p.key_prefixes.join(", ")}] ${p.state}, last used ${when(p.last_used_unix)}`));
+      if (p.state === "enabled") {
+        const off = el("button", "Disable", "btn");
+        off.type = "button";
+        off.addEventListener("click", async () => {
+          try { await opApi(`/v2/admin/principals/${p.id}/disable`, {}); refreshOperator(); } catch (error) {
+            $("op-token").textContent = error.message;
+          }
+        });
+        row.append(off);
+      }
+      plist.append(row);
+    });
+    const head = audit.head;
+    $("op-audit-head").textContent = `Head #${head.seq} ${head.mac.slice(0, 16)}... ${head.keyed ? "HMAC-keyed" : "NOT keyed: set EG_AUDIT_HMAC_KEY_FILE"}`;
+    const alist = $("op-audit");
+    alist.replaceChildren();
+    audit.rows.slice(-50).reverse().forEach((r) => {
+      alist.append(el("div", `#${r.seq} ${when(r.at_unix)} ${r.actor} ${r.op} ${r.key_id || "-"} ${r.result}`));
+    });
+  } catch (error) {
+    $("op-keys-status").textContent = error.message;
+  }
+}
+
+$("op-login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const out = await opApi("/v2/operator/login", { email: $("op-email").value.trim() });
+    $("op-login-status").textContent = out.status;
+  } catch (error) { $("op-login-status").textContent = error.message; }
+});
+
+$("op-verify").addEventListener("click", async () => {
+  try {
+    const out = await opApi("/v2/operator/verify", { email: $("op-email").value.trim(), code: $("op-code").value.trim() });
+    opSession = out.operator_session;
+    sessionStorage.setItem(opKey, opSession);
+    $("op-who").textContent = `Signed in as ${$("op-email").value.trim()}`;
+    $("op-login-status").textContent = "";
+    refreshOperator();
+  } catch (error) { $("op-login-status").textContent = error.message; }
+});
+
+$("op-refresh").addEventListener("click", () => refreshOperator());
+$("op-logout").addEventListener("click", async () => {
+  await opApi("/v2/operator/logout", {}).catch(() => {});
+  opSession = "";
+  sessionStorage.removeItem(opKey);
+  opShow();
+});
+
+$("op-issue-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const out = await opApi("/v2/admin/principals", { name: $("op-app").value.trim(), key_prefixes: [$("op-prefix").value.trim()] });
+    $("op-token").textContent = `Credential for ${out.name} (shown once, store it in the app's secret file now): ${out.token}`;
+    refreshOperator();
+  } catch (error) { $("op-token").textContent = error.message; }
+});
+
+opShow();
 
 async function boot() {
   const status = await api("/v1/status");
