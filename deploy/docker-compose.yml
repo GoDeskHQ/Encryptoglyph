@@ -61,6 +61,7 @@ services:
       EG_SMTP_USER: ${EG_SMTP_USER:-}
       EG_SMTP_PASSWORD_FILE: /run/secrets/smtp-password
       EG_AUDIT_HMAC_KEY_FILE: /run/secrets/audit-hmac-key
+      EG_BACKUP_STATUS_DIR: /eg-backups
       EG_MAIL_FROM: ${EG_MAIL_FROM:-Encryptoglyph <donotreply@godesk.io>}
     secrets:
       - database-url
@@ -68,6 +69,9 @@ services:
       - openbao-secret-id
       - smtp-password
       - audit-hmac-key
+    volumes:
+      # EG-09: status files only (backup-status.json, restore-status.json); read-only.
+      - ${EG_BACKUP_DIR:-./backups}:/eg-backups:ro
     read_only: true
     tmpfs:
       - /tmp

@@ -122,10 +122,11 @@ def test_rotation_inventory_and_shred(client):
     assert reused["retired_unix"] is None
 
 
-def test_unimplemented_custody_status(client):
+def test_unimplemented_custody_status(client, monkeypatch):
+    monkeypatch.delenv("EG_BACKUP_STATUS_DIR", raising=False)
     status = client.get("/v1/status").json()
-    for field in ("backup_health", "restore_tests", "escrow_approvals"):
-        assert status[field] == "not-implemented"
+    assert status["escrow_approvals"] == "not-implemented"
+    assert status["backup_health"] == status["restore_tests"] == "not-configured"
     assert status["openbao"] == "not-connected"
     assert status["restic"] == "not-configured"
 
@@ -158,3 +159,17 @@ def test_key_inventory_snapshot_waits_for_rotation(monkeypatch):
         rows = reader.result(timeout=3)
     assert [row["rotation_status"] for row in rows] == ["retired", "current"]
     assert rows[1]["created_unix"] == 10.0
+
+
+def test_backup_status_files(client, monkeypatch, tmp_path):
+    import json as _json
+    import time as _time
+
+    monkeypatch.setenv("EG_BACKUP_STATUS_DIR", str(tmp_path))
+    assert client.get("/v1/status").json()["backup_health"] == "missing"
+    (tmp_path / "backup-status.json").write_text(_json.dumps({"ok": True, "at_unix": _time.time()}))
+    (tmp_path / "restore-status.json").write_text(_json.dumps({"ok": False, "at_unix": _time.time()}))
+    status = client.get("/v1/status").json()
+    assert status["backup_health"] == "ok" and status["restore_tests"] == "failed"
+    (tmp_path / "backup-status.json").write_text(_json.dumps({"ok": True, "at_unix": 0}))
+    assert client.get("/v1/status").json()["backup_health"] == "stale"

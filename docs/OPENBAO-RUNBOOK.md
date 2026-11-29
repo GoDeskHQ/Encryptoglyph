@@ -101,3 +101,18 @@ bao token revoke -self
 starts eg-api with the AppRole provider, issues a principal, and drives
 wrap/unwrap/datakey/rotate/rewrap over HTTP with the Python client, across an eg-api
 restart and an OpenBao seal/unseal (shares 2, 4, 5). CI runs it as `e2e-service`.
+
+## HA and backups (EG-09)
+
+**Targets.** RPO 24 h (daily backup), RTO 2 h (restore onto a fresh VM from the runbook). Apps cache unwrapped data keys (`EG_KEY_CACHE_TTL`), so a short outage only blocks new keys and cold starts.
+
+**Daily backup (host timer, not an agent).**
+1. Create a recovery key pair offline: `age-keygen -o eg-recovery.key`. Keep the secret key OFF the host (Proton Pass via Sam, plus a printed copy with the Shamir custodians). Put only the `age1...` public key on the host.
+2. Policy and token for snapshots: `bao policy write eg-backup /eg-policies/eg-backup.hcl`, then `bao token create -policy=eg-backup -period=768h -orphan` into `/etc/encryptoglyph/backup.token` (0600).
+3. `/etc/encryptoglyph/backup.env`: `EG_BACKUP_AGE_RECIPIENT=age1...`, `EG_BACKUP_BAO_TOKEN_FILE=/etc/encryptoglyph/backup.token`, `EG_BACKUP_DIR=/opt/encryptoglyph/deploy/backups`, optional `RESTIC_REPOSITORY` / `RESTIC_PASSWORD_FILE` (restic to PBS / D:).
+4. Install `deploy/systemd/eg-backup.{service,timer}` and `eg-rotate-due.{service,timer}`, then `systemctl enable --now eg-backup.timer eg-rotate-due.timer`.
+5. `/v1/status` shows `backup_health` = ok / stale (>36 h) / failed / missing.
+
+**Monthly restore drill** (scratch VM with the recovery identity, never production): `deploy/systemd/eg-restore-drill.{service,timer}` runs `scripts/eg-restore-drill.sh`, which decrypts the newest backup, restores Postgres into a throwaway container and checks key versions and audit rows, and checks the Raft snapshot. Copy `restore-status.json` back to the production backup dir; `/v1/status` shows `restore_tests`.
+
+**3-node Raft.** See the comment in `deploy/openbao/config.hcl`: one node each on GoDesk3/4/5 (or the Portkyl HA k3s trio), TLS from the Portkyl local CA, `retry_join` on every node, then `bao operator raft list-peers`. Host choice is Dustin's call.

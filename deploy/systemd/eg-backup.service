@@ -1,0 +1,8 @@
+[Unit]
+Description=Encryptoglyph backup (OpenBao snapshot + Postgres dump, age-encrypted) EG-09
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/encryptoglyph/backup.env
+ExecStart=/opt/encryptoglyph/scripts/eg-backup.sh

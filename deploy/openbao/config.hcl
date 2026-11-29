@@ -13,6 +13,11 @@ listener "tcp" {
 storage "raft" {
   path    = "/openbao/data"
   node_id = "eg-bao-1"
+  # EG-09 3-node cluster (GoDesk3/4/5): give each node its own node_id and add, on every node,
+  #   retry_join { leader_api_addr = "https://eg-bao-1.home.arpa:8200" }
+  #   retry_join { leader_api_addr = "https://eg-bao-2.home.arpa:8200" }
+  #   retry_join { leader_api_addr = "https://eg-bao-3.home.arpa:8200" }
+  # with TLS from the Portkyl local CA. See docs/OPENBAO-RUNBOOK.md "HA and backups".
 }
 
 api_addr     = "http://openbao:8200"

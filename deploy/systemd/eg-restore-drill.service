@@ -1,0 +1,8 @@
+[Unit]
+Description=Encryptoglyph monthly restore drill (scratch VM only) EG-09
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/encryptoglyph/drill.env
+ExecStart=/opt/encryptoglyph/scripts/eg-restore-drill.sh

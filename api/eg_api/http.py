@@ -7,6 +7,7 @@ import hmac
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -121,6 +122,23 @@ class _Headers(BaseHTTPMiddleware):
         return response
 
 
+def backup_state(name: str, max_age: float) -> str:
+    """EG-09: summarise a status file written by scripts/eg-backup.sh / eg-restore-drill.sh."""
+    folder = os.environ.get("EG_BACKUP_STATUS_DIR")
+    if not folder:
+        return "not-configured"
+    try:
+        data = json.loads((Path(folder) / name).read_text())
+    except FileNotFoundError:
+        return "missing"
+    except (OSError, ValueError):
+        return "unreadable"
+    if not data.get("ok"):
+        return "failed"
+    age = time.time() - float(data.get("at_unix", 0))
+    return "ok" if age <= max_age else "stale"
+
+
 def create_app(services: Services | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.services = services if services is not None else services_from_env()
@@ -153,8 +171,8 @@ def create_app(services: Services | None = None) -> FastAPI:
             "custody": "process-memory",
             "openbao": "not-connected",
             "restic": "not-configured",
-            "backup_health": "not-implemented",
-            "restore_tests": "not-implemented",
+            "backup_health": backup_state("backup-status.json", 36 * 3600),
+            "restore_tests": backup_state("restore-status.json", 40 * 86400),
             "escrow_approvals": "not-implemented",
             "agent": "deterministic",
             "ollama": bool(os.environ.get("OLLAMA_BASE_URL")),

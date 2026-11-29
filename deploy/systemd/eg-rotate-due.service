@@ -1,0 +1,7 @@
+[Unit]
+Description=Encryptoglyph scheduled key rotation (EG-07)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/encryptoglyph/deploy
+ExecStart=/usr/bin/docker compose exec -T eg-api python -m eg_api.admin rotate-due
